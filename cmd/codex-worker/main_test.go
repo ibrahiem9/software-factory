@@ -31,6 +31,11 @@ func writeFakeCodex(t *testing.T, script string) string {
 
 func runShim(t *testing.T, shim, codexDir string, args ...string) ([]byte, []byte, error) {
 	t.Helper()
+	return runShimWithInput(t, shim, codexDir, "", nil, args...)
+}
+
+func runShimWithInput(t *testing.T, shim, codexDir, input string, extraEnv []string, args ...string) ([]byte, []byte, error) {
+	t.Helper()
 	home := t.TempDir()
 	auth := filepath.Join(home, "auth.json")
 	if err := os.WriteFile(auth, []byte(`{"token":"test"}`), 0o600); err != nil {
@@ -42,6 +47,8 @@ func runShim(t *testing.T, shim, codexDir string, args ...string) ([]byte, []byt
 		"CODEX_HOME="+filepath.Join(home, "codex-home"),
 		"CODEX_AUTH_FILE="+auth,
 	)
+	cmd.Env = append(cmd.Env, extraEnv...)
+	cmd.Stdin = strings.NewReader(input)
 	var out, errb strings.Builder
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
@@ -91,6 +98,52 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":11,"cached_input
 	}
 	mu := events[2]["modelUsage"].(map[string]any)["codex"].(map[string]any)
 	if mu["inputTokens"].(float64) != 11 || mu["outputTokens"].(float64) != 7 {
+		t.Fatalf("usage not translated: %v", mu)
+	}
+}
+
+func TestCodexWorkerReadsLargePromptFromStdin(t *testing.T) {
+	const linuxMaxArgBytes = 128 << 10
+	prompt := "review prompt start\n" +
+		strings.Repeat("0123456789abcdef", (linuxMaxArgBytes/16)+256) +
+		"review prompt end"
+	if len(prompt) <= linuxMaxArgBytes {
+		t.Fatalf("test prompt is %d bytes, want > %d", len(prompt), linuxMaxArgBytes)
+	}
+
+	shim := buildShim(t)
+	capture := filepath.Join(t.TempDir(), "codex-prompt")
+	dir := writeFakeCodex(t, `cat > "$PROMPT_CAPTURE"
+printf '%s\n' '{"type":"thread.started","thread_id":"thread-large"}'
+printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"large prompt received","phase":"final_answer"}}'
+printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":21,"cached_input_tokens":4,"cache_write_input_tokens":2,"output_tokens":9}}'
+`)
+	out, stderr, err := runShimWithInput(
+		t, shim, dir, prompt, []string{"PROMPT_CAPTURE=" + capture},
+		"-p", "-", "--output-format", "stream-json", "--verbose",
+	)
+	if err != nil {
+		t.Fatalf("run: %v\nstderr: %s", err, stderr)
+	}
+	got, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != prompt {
+		t.Fatalf("codex stdin is %d bytes, want exact %d-byte prompt", len(got), len(prompt))
+	}
+	events := parseEvents(t, out)
+	if len(events) != 3 {
+		t.Fatalf("got %d events, want 3: %s", len(events), out)
+	}
+	if events[0]["type"] != "system" || events[0]["session_id"] != "thread-large" {
+		t.Fatalf("system event = %v", events[0])
+	}
+	if events[2]["type"] != "result" || events[2]["is_error"] != false {
+		t.Fatalf("result event = %v", events[2])
+	}
+	mu := events[2]["modelUsage"].(map[string]any)["codex"].(map[string]any)
+	if mu["inputTokens"].(float64) != 21 || mu["outputTokens"].(float64) != 9 {
 		t.Fatalf("usage not translated: %v", mu)
 	}
 }

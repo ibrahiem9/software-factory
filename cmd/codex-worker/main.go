@@ -1,9 +1,10 @@
 // Command codex-worker is a small compatibility shim between the factory
 // worker's Claude-style stream contract and the subscription-authenticated
-// Codex CLI. The worker invokes it with `-p <prompt> [--resume <id>]`; the shim
-// runs `codex exec --json` (or `codex exec resume`), translates Codex JSONL
-// events into the worker's existing system/assistant/result event contract, and
-// keeps Codex's auth/session state inside a tightly scoped CODEX_HOME.
+// Codex CLI. The worker invokes it with `-p <prompt> [--resume <id>]` or
+// `-p - [--resume <id>]` to read a large prompt from stdin; the shim runs
+// `codex exec --json` (or `codex exec resume`), translates Codex JSONL events
+// into the worker's existing system/assistant/result event contract, and keeps
+// Codex's auth/session state inside a tightly scoped CODEX_HOME.
 package main
 
 import (
@@ -65,6 +66,13 @@ func run() error {
 	_ = fs.String("allowedTools", "", "accepted for worker compatibility")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return fmt.Errorf("parse args: %w", err)
+	}
+	if *prompt == "-" {
+		promptBytes, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return fmt.Errorf("read prompt from stdin: %w", err)
+		}
+		*prompt = string(promptBytes)
 	}
 	if *prompt == "" {
 		return errors.New("-p prompt is required")
