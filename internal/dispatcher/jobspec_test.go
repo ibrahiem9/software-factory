@@ -113,6 +113,42 @@ func TestRender_HostMount(t *testing.T) {
 	}
 }
 
+func TestRender_PODNamespaceAndExtraEnvGuard(t *testing.T) {
+	r := &disp.Renderer{
+		Template:    workerTemplate(t),
+		WorkerImage: "registry/worker:dev",
+		Base:        deploymentBaseVars(),
+		RuntimeAuth: config.RuntimeAuthHostMount,
+	}
+	job, err := r.Render(testJobContext())
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	c := job.Spec.Template.Spec.Containers[0]
+	found := false
+	for _, env := range c.Env {
+		if env.Name != "POD_NAMESPACE" {
+			continue
+		}
+		found = true
+		if env.Value != "" {
+			t.Errorf("POD_NAMESPACE value = %q, want empty Downward API reference", env.Value)
+		}
+		if env.ValueFrom == nil || env.ValueFrom.FieldRef == nil || env.ValueFrom.FieldRef.FieldPath != "metadata.namespace" {
+			t.Errorf("POD_NAMESPACE ValueFrom = %+v, want fieldRef metadata.namespace", env.ValueFrom)
+		}
+	}
+	if !found {
+		t.Fatal("worker container missing POD_NAMESPACE env")
+	}
+
+	jc := testJobContext()
+	jc.ExtraEnv = `{"POD_NAMESPACE":"other-namespace"}`
+	if _, err := r.Render(jc); err == nil || !strings.Contains(err.Error(), "POD_NAMESPACE") {
+		t.Fatalf("Render with overriding extra_env error = %v, want reserved POD_NAMESPACE error", err)
+	}
+}
+
 // B8c: a project pinning worker_image + check_commands gets them rendered into
 // its Job, overriding the dispatcher's global WORKER_IMAGE/CHECK_COMMANDS.
 func TestRender_PerProjectToolchainOverride(t *testing.T) {

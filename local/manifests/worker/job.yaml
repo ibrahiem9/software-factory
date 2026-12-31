@@ -67,6 +67,12 @@ spec:
             # --- job/task identity (dispatcher-injected) ---
             - { name: JOB_ID, value: "${JOB_ID}" }
             - { name: TASK_ID, value: "${TASK_ID}" }
+            # Actual Pod namespace from the Downward API; scopes MinIO artifact
+            # keys so a shared bucket can apply per-project IAM policies.
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
             # Issue number for the A17 run prompt (the full worker re-fetches the
             # issue title/body from Gitea to enrich it). Stub path ignores it.
             - { name: ISSUE_NUMBER, value: "${ISSUE_NUMBER}" }

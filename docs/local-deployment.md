@@ -6,6 +6,13 @@ The first target remains the existing local Kubernetes track: single-node k3d, P
 
 The smoke script checks task creation, worker Job execution, pull request creation, MinIO artifact storage, a fake Slack message, and Loki logs. The stack pins a MinIO-compatible image for the server and bundled client.
 
+Worker run artifacts are written under `artifacts/<POD_NAMESPACE>/<taskID>/run.json`
+when the worker receives `POD_NAMESPACE` (the Job template injects it through the
+Kubernetes Downward API). The namespace prefix lets a shared bucket use
+project-scoped, minimal MinIO/S3 IAM policies. Jobs without `POD_NAMESPACE`
+retain the legacy `artifacts/<taskID>/run.json` key, and invalid non-empty
+namespace values fail the worker rather than producing an unsafe key.
+
 ## Current operator gotchas
 
 - Match `projects.worker_image` and `projects.check_commands` to the target stack. `CHECK_COMMANDS` uses semicolons as separators; YAML-folded newlines do not act as separators.
