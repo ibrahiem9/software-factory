@@ -23,8 +23,8 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	mig "github.com/ibrahiem9/software-factory-public/internal/migrations"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	mig "github.com/ibrahiem9/software-factory/internal/migrations"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 func migrationsDir(t *testing.T) string {

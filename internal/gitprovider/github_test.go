@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
 )
 
 func TestGitHub_OpenPR_Created(t *testing.T) {

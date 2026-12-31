@@ -27,9 +27,9 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 
-	"github.com/ibrahiem9/software-factory-public/internal/blobstore"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/blobstore"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 const (

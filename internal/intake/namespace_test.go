@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/safetycontext"
+	"github.com/ibrahiem9/software-factory/internal/safetycontext"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"

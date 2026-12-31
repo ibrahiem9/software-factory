@@ -16,7 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 func discardLogger() *slog.Logger {

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/dispatcher"
 )
 
 func TestLocalWorkerIsolationAndStageCredentials(t *testing.T) {

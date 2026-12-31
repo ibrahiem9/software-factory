@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/intake"
+	"github.com/ibrahiem9/software-factory/internal/intake"
 )
 
 func fixture() (Plan, intake.Manifest) {

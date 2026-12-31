@@ -1,11 +1,11 @@
 package dispatcher_test
 
 import (
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
 )
 
 func TestRenderFactorySmokePinsRuntimeAndDropsProjectOverrides(t *testing.T) {

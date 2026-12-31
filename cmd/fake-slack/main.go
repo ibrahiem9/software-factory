@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/fakeslack"
+	"github.com/ibrahiem9/software-factory/internal/fakeslack"
 )
 
 const defaultListenAddr = ":13000"

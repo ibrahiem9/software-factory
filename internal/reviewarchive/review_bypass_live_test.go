@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
 )
 
 // Exercise provider decoding through the actual authenticated orchestrator mux.

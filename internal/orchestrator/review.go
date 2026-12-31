@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/approvalchannel"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/review"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/approvalchannel"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/review"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 const defaultMinReviewConfidence = 0.8

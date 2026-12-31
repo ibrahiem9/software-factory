@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/slacksig"
+	"github.com/ibrahiem9/software-factory/internal/slacksig"
 )
 
 func testService(t *testing.T, interactiveURL, secret string) (*Service, *httptest.Server) {

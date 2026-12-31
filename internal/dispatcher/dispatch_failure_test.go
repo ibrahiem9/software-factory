@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
 	batchv1 "k8s.io/api/batch/v1"
 )
 

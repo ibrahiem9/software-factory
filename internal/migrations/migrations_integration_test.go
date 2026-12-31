@@ -23,7 +23,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/lib/pq"
 
-	mig "github.com/ibrahiem9/software-factory-public/internal/migrations"
+	mig "github.com/ibrahiem9/software-factory/internal/migrations"
 )
 
 // expectedTables is the current full schema set, alphabetised. It includes the

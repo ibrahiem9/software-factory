@@ -17,11 +17,11 @@ import (
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/migrations"
-	"github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewarchive"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/migrations"
+	"github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/reviewarchive"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	_ "github.com/lib/pq"
 )
 

@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewarchive"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/reviewarchive"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 func setPacketBaseRef(p *reviewpolicy.Packet, ref string) {

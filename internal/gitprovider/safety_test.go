@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/safetycontext"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/safetycontext"
 )
 
 var errProviderStopped = errors.New("stale fleet epoch")

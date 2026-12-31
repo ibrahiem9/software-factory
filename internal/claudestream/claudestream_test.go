@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/claudestream"
+	"github.com/ibrahiem9/software-factory/internal/claudestream"
 )
 
 const fixturePath = "../../local/fixtures/claude-stream/baseline.jsonl"

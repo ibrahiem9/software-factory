@@ -18,8 +18,8 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	"github.com/ibrahiem9/software-factory-public/internal/migrations"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/migrations"
 )
 
 // Every test has a disposable schema so global capacity assertions are not

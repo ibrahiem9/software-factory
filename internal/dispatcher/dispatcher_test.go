@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
 )
 
 // fakeDispStore is an in-memory dispatcher.Store. The SQL (FOR UPDATE SKIP

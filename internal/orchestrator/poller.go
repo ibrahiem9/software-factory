@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
 )
 
 // Poller is the polling-ingestion path (B8b): the local-mode alternative to the

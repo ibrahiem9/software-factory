@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	batchv1 "k8s.io/api/batch/v1"
 )
 

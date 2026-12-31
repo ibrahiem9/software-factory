@@ -13,13 +13,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	"github.com/ibrahiem9/software-factory-public/internal/githubapp"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
-	"github.com/ibrahiem9/software-factory-public/internal/review"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
-	"github.com/ibrahiem9/software-factory-public/prompts"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/githubapp"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/review"
+	"github.com/ibrahiem9/software-factory/internal/worker"
+	"github.com/ibrahiem9/software-factory/prompts"
 )
 
 const maxReviewDiffBytes = 180 << 10

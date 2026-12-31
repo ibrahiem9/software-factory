@@ -18,10 +18,10 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	"github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 )
 
 const defaultTemplatePath = "/etc/worker/job.yaml"

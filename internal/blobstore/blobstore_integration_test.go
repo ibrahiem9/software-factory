@@ -29,7 +29,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/blobstore"
+	"github.com/ibrahiem9/software-factory/internal/blobstore"
 )
 
 func newStore(t *testing.T) *blobstore.S3Store {

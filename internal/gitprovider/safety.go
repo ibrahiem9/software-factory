@@ -1,7 +1,7 @@
 package gitprovider
 
 import (
-	"github.com/ibrahiem9/software-factory-public/internal/safetycontext"
+	"github.com/ibrahiem9/software-factory/internal/safetycontext"
 	"net/http"
 )
 

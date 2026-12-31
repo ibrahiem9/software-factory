@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 // fixturePath resolves a repo-relative fixture from the package directory.

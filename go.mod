@@ -1,4 +1,4 @@
-module github.com/ibrahiem9/software-factory-public
+module github.com/ibrahiem9/software-factory
 
 go 1.24
 

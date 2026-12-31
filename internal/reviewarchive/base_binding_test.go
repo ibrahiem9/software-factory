@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewarchive"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/reviewarchive"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 func setPacketBase(p *reviewpolicy.Packet, base string) {

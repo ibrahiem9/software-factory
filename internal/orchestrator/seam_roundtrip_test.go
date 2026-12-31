@@ -13,9 +13,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/approvalchannel"
-	"github.com/ibrahiem9/software-factory-public/internal/fakeslack"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/approvalchannel"
+	"github.com/ibrahiem9/software-factory/internal/fakeslack"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 // TestApprovalSeamRoundTrip wires the whole ApprovalChannel seam in process:

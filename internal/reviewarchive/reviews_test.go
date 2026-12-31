@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 func TestProviderReviewReasons(t *testing.T) {

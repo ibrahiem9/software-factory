@@ -17,9 +17,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 )
 
 // This smoke uses real HTTP, provider serialization, SQL policy, rendering and

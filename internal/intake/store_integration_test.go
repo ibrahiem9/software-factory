@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	"github.com/ibrahiem9/software-factory-public/internal/intake"
-	"github.com/ibrahiem9/software-factory-public/internal/migrations"
-	"github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/intake"
+	"github.com/ibrahiem9/software-factory/internal/migrations"
+	"github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 func TestPGIntakeReplay(t *testing.T) {

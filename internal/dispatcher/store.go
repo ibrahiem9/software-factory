@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 // jobPhaseRun mirrors the rev-21 constant phase (one job per task).

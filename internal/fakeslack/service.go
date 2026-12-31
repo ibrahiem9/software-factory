@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/slacksig"
+	"github.com/ibrahiem9/software-factory/internal/slacksig"
 )
 
 // maxBody caps request bodies (Slack payloads are small; generous headroom).

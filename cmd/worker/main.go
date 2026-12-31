@@ -22,15 +22,15 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	"github.com/ibrahiem9/software-factory-public/internal/blobstore"
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
-	"github.com/ibrahiem9/software-factory-public/internal/safetycontext"
-	"github.com/ibrahiem9/software-factory-public/internal/stub_side_effects"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
-	"github.com/ibrahiem9/software-factory-public/prompts"
+	"github.com/ibrahiem9/software-factory/internal/blobstore"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/safetycontext"
+	"github.com/ibrahiem9/software-factory/internal/stub_side_effects"
+	"github.com/ibrahiem9/software-factory/internal/worker"
+	"github.com/ibrahiem9/software-factory/prompts"
 )
 
 func main() {

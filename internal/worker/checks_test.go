@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 func TestExecCheckRunner_AllPass(t *testing.T) {

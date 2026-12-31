@@ -3,7 +3,7 @@ package orchestrator_test
 import (
 	"testing"
 
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 func TestBranchName(t *testing.T) {

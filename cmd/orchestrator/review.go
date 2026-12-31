@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewarchive"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/reviewarchive"
 )
 
 func configureReviewArchive(srv *orchestrator.Server, db *sql.DB) error {

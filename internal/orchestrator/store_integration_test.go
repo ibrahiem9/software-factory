@@ -23,9 +23,9 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	mig "github.com/ibrahiem9/software-factory-public/internal/migrations"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	mig "github.com/ibrahiem9/software-factory/internal/migrations"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 func setupSchema(t *testing.T, dsn string) *sql.DB {

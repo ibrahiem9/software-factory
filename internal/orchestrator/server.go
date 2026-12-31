@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/metrics"
+	"github.com/ibrahiem9/software-factory/internal/metrics"
 )
 
 // maxWebhookBody caps a webhook/POST body (Gitea payloads are a few KB; this is

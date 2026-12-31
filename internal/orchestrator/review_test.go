@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 type fakeReviewProvider struct {

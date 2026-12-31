@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 // fakeStore is an in-memory orchestrator.Store for the HTTP and reconcile unit

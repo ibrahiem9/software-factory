@@ -19,8 +19,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 // --- test scaffolding -------------------------------------------------------

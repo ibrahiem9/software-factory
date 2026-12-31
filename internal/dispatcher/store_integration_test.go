@@ -23,8 +23,8 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	mig "github.com/ibrahiem9/software-factory-public/internal/migrations"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
+	mig "github.com/ibrahiem9/software-factory/internal/migrations"
 )
 
 func setupSchema(t *testing.T, dsn string) *sql.DB {

@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 func readJSON(path string, dest any) error {

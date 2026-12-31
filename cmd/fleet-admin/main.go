@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	_ "github.com/lib/pq"
 )
 

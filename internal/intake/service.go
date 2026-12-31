@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/ibrahiem9/software-factory-public/internal/blobstore"
+	"github.com/ibrahiem9/software-factory/internal/blobstore"
 )
 
 type Repository interface {

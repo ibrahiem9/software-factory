@@ -14,8 +14,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	"github.com/ibrahiem9/software-factory-public/internal/config"
-	"github.com/ibrahiem9/software-factory-public/prompts"
+	"github.com/ibrahiem9/software-factory/internal/config"
+	"github.com/ibrahiem9/software-factory/prompts"
 )
 
 // placeholderRe matches the ${VAR} substitution tokens in the worker Job

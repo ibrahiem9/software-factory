@@ -28,8 +28,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/claudestream"
-	"github.com/ibrahiem9/software-factory-public/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/claudestream"
+	"github.com/ibrahiem9/software-factory/internal/config"
 )
 
 // result_code values this loop can emit (subset of the jobs.result_code CHECK).

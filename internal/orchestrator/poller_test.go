@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 )
 
 // fakeLister is an in-memory gitprovider.IssueLister keyed by "owner/repo".

@@ -8,8 +8,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ibrahiem9/software-factory-public/internal/blobstore"
-	appconfig "github.com/ibrahiem9/software-factory-public/internal/config"
+	"github.com/ibrahiem9/software-factory/internal/blobstore"
+	appconfig "github.com/ibrahiem9/software-factory/internal/config"
 )
 
 func newStoreT(t *testing.T) *blobstore.S3Store {

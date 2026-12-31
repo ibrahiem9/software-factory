@@ -3,8 +3,8 @@ package orchestrator
 import (
 	"context"
 	"database/sql"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
-	"github.com/ibrahiem9/software-factory-public/internal/safetycontext"
+	"github.com/ibrahiem9/software-factory/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/safetycontext"
 )
 
 type SafetyGate = safetycontext.Gate

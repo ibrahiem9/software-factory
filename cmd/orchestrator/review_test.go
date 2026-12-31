@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 func TestConfigureReviewArchive(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	"k8s.io/client-go/kubernetes/fake"
 )
 

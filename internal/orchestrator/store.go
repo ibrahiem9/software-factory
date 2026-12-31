@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 // taskStatusWaitingApproval is the task lifecycle state for a run that finished

@@ -17,9 +17,9 @@ import (
 	_ "github.com/lib/pq"
 	"gopkg.in/yaml.v3"
 
-	"github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/migrations"
+	"github.com/ibrahiem9/software-factory/internal/dispatcher"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/migrations"
 )
 
 func database(t *testing.T) *sql.DB {

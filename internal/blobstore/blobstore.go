@@ -27,7 +27,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
 
-	appconfig "github.com/ibrahiem9/software-factory-public/internal/config"
+	appconfig "github.com/ibrahiem9/software-factory/internal/config"
 )
 
 // Canonical key prefixes. bootstrap-minio.sh seeds a placeholder under each so

@@ -9,8 +9,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 )
 
 type Handler struct {

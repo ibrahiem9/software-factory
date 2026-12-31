@@ -16,7 +16,7 @@ import (
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/google/uuid"
-	"github.com/ibrahiem9/software-factory-public/internal/migrations"
+	"github.com/ibrahiem9/software-factory/internal/migrations"
 	_ "github.com/lib/pq"
 )
 

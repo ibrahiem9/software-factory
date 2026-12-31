@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	disp "github.com/ibrahiem9/software-factory-public/internal/dispatcher"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/safety"
+	disp "github.com/ibrahiem9/software-factory/internal/dispatcher"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/safety"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

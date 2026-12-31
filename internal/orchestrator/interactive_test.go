@@ -13,11 +13,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ibrahiem9/software-factory-public/internal/fakeslack"
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	orch "github.com/ibrahiem9/software-factory-public/internal/orchestrator"
-	"github.com/ibrahiem9/software-factory-public/internal/slacksig"
-	"github.com/ibrahiem9/software-factory-public/internal/worker"
+	"github.com/ibrahiem9/software-factory/internal/fakeslack"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
+	"github.com/ibrahiem9/software-factory/internal/slacksig"
+	"github.com/ibrahiem9/software-factory/internal/worker"
 )
 
 // interactiveBody builds the form-encoded request body fake-Slack would send.

@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ibrahiem9/software-factory-public/internal/intake"
+	"github.com/ibrahiem9/software-factory/internal/intake"
 )
 
 var ErrInvalid = errors.New("invalid issue plan")

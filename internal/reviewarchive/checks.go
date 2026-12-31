@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/ibrahiem9/software-factory-public/internal/gitprovider"
-	"github.com/ibrahiem9/software-factory-public/internal/reviewpolicy"
+	"github.com/ibrahiem9/software-factory/internal/gitprovider"
+	"github.com/ibrahiem9/software-factory/internal/reviewpolicy"
 )
 
 // checkRunReasons evaluates only provider-returned check runs. It cannot turn
