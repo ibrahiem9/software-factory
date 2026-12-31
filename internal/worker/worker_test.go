@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -368,6 +369,79 @@ func TestRun_NeedsFixThenResume(t *testing.T) {
 	}
 	if len(store2.usage) != 1 || store2.usage[0].CostUSD != 0.0009 {
 		t.Errorf("round 2 usage = %+v, want one row cost 0.0009 (fixed.jsonl)", store2.usage)
+	}
+}
+
+func TestRun_CodexLargePromptUsesStdin(t *testing.T) {
+	const linuxMaxArgBytes = 128 << 10
+	prompt := "review prompt start\n" +
+		strings.Repeat("0123456789abcdef", (linuxMaxArgBytes/16)+256) +
+		"review prompt end"
+	if len(prompt) <= linuxMaxArgBytes {
+		t.Fatalf("test prompt is %d bytes, want > %d", len(prompt), linuxMaxArgBytes)
+	}
+
+	dir := t.TempDir()
+	argsPath := filepath.Join(dir, "worker-args")
+	stdinPath := filepath.Join(dir, "worker-stdin")
+	script := `#!/bin/sh
+: > "$CODEX_WORKER_ARGS"
+for arg in "$@"; do
+  printf '%s\n' "$arg" >> "$CODEX_WORKER_ARGS"
+done
+cat > "$CODEX_WORKER_STDIN"
+printf '%s\n' '{"type":"system","subtype":"init","session_id":"codex-large-session","model":"codex","tools":[]}'
+printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","session_id":"codex-large-session","usage":{"input_tokens":12,"output_tokens":3,"cache_read_input_tokens":2,"cache_creation_input_tokens":1},"modelUsage":{"codex":{"inputTokens":12,"outputTokens":3,"cacheReadInputTokens":2,"cacheCreationInputTokens":1,"costUSD":0.01}}}'
+`
+	codexWorkerPath := filepath.Join(dir, "codex-worker")
+	if err := os.WriteFile(codexWorkerPath, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_WORKER_ARGS", argsPath)
+	t.Setenv("CODEX_WORKER_STDIN", stdinPath)
+
+	store := newFakeStore(haltNever)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := worker.Run(ctx, worker.Options{
+		JobID:            uuid.New(),
+		TaskID:           uuid.New(),
+		Adapter:          config.RuntimeAdapterCodex,
+		Prompt:           prompt,
+		CodexBin:         codexWorkerPath,
+		HaltPollInterval: time.Second,
+		StopGrace:        time.Second,
+	}, store)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	args, err := os.ReadFile(argsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wantArgs = "-p\n-\n--output-format\nstream-json\n--verbose\n"
+	if string(args) != wantArgs {
+		t.Fatalf("codex-worker args = %q, want %q", args, wantArgs)
+	}
+	stdin, err := os.ReadFile(stdinPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(stdin) != prompt {
+		t.Fatalf("codex-worker stdin is %d bytes, want exact %d-byte prompt", len(stdin), len(prompt))
+	}
+	if out.ClaudeSessionID != "codex-large-session" || out.EndReason != "end_turn" {
+		t.Fatalf("outcome = %+v, want codex-large-session/end_turn", out)
+	}
+	if len(store.sessions) != 1 || store.sessions[0].ClaudeSessionID != "codex-large-session" {
+		t.Fatalf("sessions = %+v, want codex-large-session", store.sessions)
+	}
+	if len(store.usage) != 1 {
+		t.Fatalf("usage rows = %d, want 1", len(store.usage))
+	}
+	if u := store.usage[0]; u.Runtime != "codex" || u.InputTokens != 12 || u.OutputTokens != 3 || u.CostUSD != 0.01 {
+		t.Fatalf("usage = %+v, want codex runtime and translated tokens/cost", u)
 	}
 }
 

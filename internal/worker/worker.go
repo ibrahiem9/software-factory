@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -290,7 +291,13 @@ func buildCommand(ctx context.Context, opts Options) (*exec.Cmd, error) {
 	default:
 		return nil, fmt.Errorf("worker: unknown RUNTIME_ADAPTER %q", opts.Adapter)
 	}
-	args := []string{"-p", opts.Prompt, "--output-format", "stream-json", "--verbose"}
+	promptArg := opts.Prompt
+	if opts.Adapter == config.RuntimeAdapterCodex {
+		// Review prompts can exceed Linux's per-argument limit (MAX_ARG_STRLEN).
+		// The codex-worker shim reads "-p -" from stdin instead of argv.
+		promptArg = "-"
+	}
+	args := []string{"-p", promptArg, "--output-format", "stream-json", "--verbose"}
 	if opts.ResumeClaudeID != "" {
 		args = append(args, "--resume", opts.ResumeClaudeID)
 	}
@@ -298,6 +305,9 @@ func buildCommand(ctx context.Context, opts Options) (*exec.Cmd, error) {
 		args = append(args, "--allowedTools", opts.AllowedTools)
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	if opts.Adapter == config.RuntimeAdapterCodex {
+		cmd.Stdin = strings.NewReader(opts.Prompt)
+	}
 	// Kill the process group on fleet cancellation, including tool processes
 	// which may otherwise keep inherited stdout open after the model exits.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
