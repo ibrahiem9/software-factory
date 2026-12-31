@@ -1,0 +1,27 @@
+# Tool version pins for software-factory local mode.
+#
+# Consumed by local/scripts/check-prereqs.sh (NOT only by asdf). The script
+# reads "<tool> <version>" lines below and enforces them:
+#
+#   exact match  : k3d, tilt   (config-schema / dev-loop coupled — drift breaks
+#                               local/k3d/agent-local.yaml or the Tiltfile)
+#   minimum (>=) : go, kubectl, helm   (backward-compatible runtimes/CLIs)
+#
+# tilt and air are OPTIONAL: needed only for the Tilt inner loop (A19).
+# check-prereqs skips them with a warning if not installed (see
+# aws-local-test-plan.md §"Tilt is optional"). `make dev-tools` installs both
+# at the pins below via local/scripts/install-tools.sh. docker is a daemon, not
+# pinned here — check-prereqs enforces a minimum for it inline.
+#
+# Versions mirror the hosted-test bootstrap in aws-local-test-plan.md
+# (K3D_VERSION / KUBECTL_VERSION / HELM_VERSION / TILT_VERSION). Bump in both
+# places together.
+#
+# asdf note: the Go plugin is named "golang", not "go". This file uses "go" to
+# match the names check-prereqs.sh greps for; asdf users should map accordingly.
+k3d 5.8.3
+tilt 0.34.0
+air 1.62.0
+go 1.24
+kubectl 1.31.7
+helm 3.16.4

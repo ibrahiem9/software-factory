@@ -1,0 +1,68 @@
+# MinIO chart (charts.min.io) 5.4.0 — local-mode values.
+#
+# Single-instance, S3-compatible object store that fills the BlobStore seam in
+# local mode (the EKS path uses real S3). The Go client in internal/blobstore
+# talks to this via BaseEndpoint + path-style addressing — see
+# local-setup-plan.md §"Substitution-seam mapping", BlobStore row.
+#
+# Release name is `minio` (set in bootstrap-platform.sh), so the in-cluster
+# endpoint is:
+#   http://minio.agent-platform.svc.cluster.local:9000   (S3 API)
+#   http://minio-console.agent-platform.svc.cluster.local:9001  (console)
+#
+# Root credentials come from the `minio-credentials` k8s secret seeded by
+# local/scripts/seed-secrets.sh (keys: rootUser / rootPassword).
+#
+# Bucket + prefix creation is NOT done here. We deliberately leave `buckets`
+# empty and let local/scripts/bootstrap-minio.sh own it — one idempotent,
+# re-runnable path that also seeds the prod-shaped key prefixes. Two bucket-
+# creation mechanisms (chart post-job + script) would race and confuse re-runs.
+
+# --- Mode -----------------------------------------------------------------
+mode: standalone        # one pod, one drive. No erasure coding for local mode.
+
+# The upstream quay.io/minio/minio image now returns 401 to anonymous pulls.
+# This community-maintained compatibility image retains the chart's `minio`
+# command, entrypoint, S3 API, and on-disk format. Keep the tag pinned for
+# reproducibility.
+image:
+  repository: docker.io/pgsty/minio
+  tag: RELEASE.2026-08-04T00-00-00Z
+  pullPolicy: IfNotPresent
+
+# --- Auth surface ---------------------------------------------------------
+# existingSecret expects keys `rootUser` and `rootPassword` (chart 5.x).
+existingSecret: minio-credentials
+
+# --- Resources (research budget: 100m / 256Mi) ----------------------------
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# --- Persistence ----------------------------------------------------------
+persistence:
+  enabled: true
+  size: 10Gi
+  # storageClass left empty → k3d's default `local-path` provisioner.
+
+# --- Networking -----------------------------------------------------------
+service:
+  type: ClusterIP
+  port: 9000
+consoleService:
+  type: ClusterIP
+  port: 9001
+
+# --- Trim everything we don't use in local mode ---------------------------
+# No bundled bucket/user/policy provisioning — bootstrap-minio.sh owns it.
+buckets: []
+users: []
+policies: []
+# Chart can ship its own Prometheus ServiceMonitor; off in the smoke path
+# (flips on under `full` once kube-prometheus-stack lands in A18).
+metrics:
+  serviceMonitor:
+    enabled: false

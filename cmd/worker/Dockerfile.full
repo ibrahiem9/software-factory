@@ -1,0 +1,52 @@
+# Worker image for LOCAL_PROFILE=full — the REAL-Claude runtime path (objective
+# A18). The smoke image (cmd/worker/Dockerfile) is distroless and ships only the
+# worker + claude-stub binaries; the stub needs no toolchain. The full profile
+# runs the real `claude` CLI, which (a) is a Node program and (b) actually edits
+# the repo and runs the project's checks — so this image additionally carries:
+#
+#   - Node.js + the Claude Code CLI (`claude` on PATH), invoked by internal/
+#     worker.buildCommand when RUNTIME_ADAPTER=claude.
+#   - The Go toolchain (golang base) + git + bash, for the worker's
+#     CHECK_COMMANDS (`go build ./...` / `go test ./...`) and the agent's Bash
+#     tool. (The clone/commit/push still go through go-git in-process.)
+#
+# Tag convention: worker-full:local. deploy.sh sets the dispatcher's
+# WORKER_IMAGE to this in the full profile; smoke keeps worker:local.
+#
+#   docker build -f cmd/worker/Dockerfile.full -t worker-full:local .
+#   k3d image import worker-full:local -c agent-local
+FROM golang:1.24-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY prompts ./prompts
+RUN CGO_ENABLED=0 go build -o /out/worker ./cmd/worker
+
+# Final image keeps the Go toolchain (the CHECK_COMMANDS need it) and adds Node
+# + the Claude Code CLI.
+FROM golang:1.24-bookworm
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git bash \
+ && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && npm install -g @anthropic-ai/claude-code \
+ && npm cache clean --force \
+ && apt-get purge -y curl && apt-get autoremove -y \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /out/worker /usr/local/bin/worker
+
+# Non-root runtime (the worker Job sets runAsUser=WORKER_RUN_AS_UID, default
+# 1000). Give that UID a writable HOME and Go caches so `claude` config writes
+# and `go build/test` don't hit the root-owned /go.
+ENV HOME=/home/runner \
+    GOPATH=/home/runner/go \
+    GOCACHE=/home/runner/.cache/go-build \
+    GOFLAGS=-mod=mod
+RUN useradd -m -u 1000 runner \
+ && mkdir -p /home/runner/go /home/runner/.cache/go-build \
+ && chown -R 1000:1000 /home/runner
+ENTRYPOINT ["/usr/local/bin/worker"]

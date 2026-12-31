@@ -1,0 +1,133 @@
+# Dispatcher Deployment + RBAC (objective A13). Leases queued jobs from Postgres
+# (SELECT ... FOR UPDATE SKIP LOCKED) and creates one Kubernetes Job per leased
+# job from the worker template, plus the single infra-error re-create (rev 21 —
+# master-plan §"Queue and workflow engine"). One active instance at a time via a
+# Postgres advisory lock; 1 replica in Phase A (leader election is future-proofing).
+#
+# (unverified) until applied to a live k3d cluster — RBAC + job creation are
+# statically validated (fake-clientset unit tests) only.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dispatcher
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+    app.kubernetes.io/part-of: software-factory
+---
+# The dispatcher's only cluster privilege: managing worker Jobs in the project
+# namespace. Least-privilege — no secrets, no exec, no other resources. In EKS
+# this Role is replicated per project namespace; local mode uses agent-platform.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dispatcher-worker-jobs
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dispatcher-worker-jobs
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+subjects:
+  - kind: ServiceAccount
+    name: dispatcher
+    namespace: agent-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dispatcher-worker-jobs
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatcher
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+    app.kubernetes.io/component: control-plane
+    app.kubernetes.io/part-of: software-factory
+spec:
+  # Leader election (advisory lock) makes >1 safe, but Phase A runs a single
+  # replica; the second is a warm standby when desired.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dispatcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dispatcher
+        app.kubernetes.io/part-of: software-factory
+    spec:
+      serviceAccountName: dispatcher
+      containers:
+        - name: dispatcher
+          # Built + imported by A19 (Tilt); overridable via the kustomization
+          # images: transformer. Not pullable until that build lands.
+          image: dispatcher:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: harness-config }
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: postgres-dsn, key: DATABASE_URL }
+            # The worker image the dispatcher stamps into each rendered Job
+            # (worker Dockerfile + build land with A19).
+            - name: WORKER_IMAGE
+              value: worker:local
+            # The worker Job template, mounted from the worker-job-template
+            # ConfigMap (kustomize configMapGenerator over the committed
+            # local/manifests/worker/job.yaml — the stable env contract).
+            - name: WORKER_JOB_TEMPLATE_PATH
+              value: /etc/worker/job.yaml
+            # Lease owner identity for the job queue.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: { fieldPath: metadata.name }
+          # Prometheus /metrics + /healthz (A18). The dispatcher has no API of
+          # its own; internal/metrics.Serve listens here when
+          # METRICS_BACKEND=prometheus (harness-config default). Scraped by the
+          # dispatcher ServiceMonitor (full profile) via the Service below.
+          ports:
+            - { name: metrics, containerPort: 9090 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: worker-job-template
+              mountPath: /etc/worker
+              readOnly: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: worker-job-template
+          configMap:
+            name: worker-job-template
+---
+# Headless-friendly ClusterIP Service exposing the dispatcher's metrics port.
+# Exists only so the dispatcher ServiceMonitor (full profile) has a Service to
+# select; the dispatcher serves no other traffic.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dispatcher
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+spec:
+  selector:
+    app.kubernetes.io/name: dispatcher
+  ports:
+    - { name: metrics, port: 9090, targetPort: metrics }

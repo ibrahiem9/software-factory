@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Base namespace + shared-RBAC bundle for local mode. Applied first by
+# local/scripts/bootstrap-platform.sh, before any Helm release lands.
+#
+#   kubectl apply -k local/manifests/base/
+#
+# networkpolicy-worker.yaml will land alongside the worker manifests (A13);
+# we don't apply it here while there are no workers yet.
+
+resources:
+  - namespaces.yaml

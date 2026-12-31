@@ -1,0 +1,85 @@
+# Gitea chart (gitea-charts/gitea) 12.5.0 — local-mode values. appVersion 1.25.4.
+#
+# Local stand-in for the GitHub GitProvider seam. Wired to the SHARED Postgres
+# from A6 (its own `gitea` database/role, provisioned by bootstrap-platform.sh)
+# — no bundled Postgres-HA, no Valkey/Redis-HA. See local-setup-plan.md
+# §"Substitution-seam mapping" GitProvider row + §"Configuration files".
+#
+# Release name is `gitea`, so the in-cluster endpoint is:
+#   http://gitea-http.agent-platform.svc.cluster.local:3000
+#
+# Secrets (seeded by seed-secrets.sh from .env.local):
+#   gitea-admin-credentials  keys: username, password  (chart existingSecret)
+#   gitea-postgres           key:  password            (DB role password)
+
+# --- Disable bundled HA dependencies (local mode is single-instance) ------
+# These default to ENABLED in the chart — must turn them off explicitly.
+postgresql-ha:
+  enabled: false
+postgresql:
+  enabled: false
+valkey-cluster:
+  enabled: false
+valkey:
+  enabled: false
+
+# --- Service + persistence ------------------------------------------------
+service:
+  http:
+    type: ClusterIP
+    port: 3000
+  ssh:
+    type: ClusterIP
+    port: 22
+
+persistence:
+  enabled: true
+  size: 5Gi
+  # storageClass left empty → k3d's default `local-path` provisioner.
+
+# --- Resources (research budget low end: 100m / 384Mi) --------------------
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+
+# --- Gitea application config ---------------------------------------------
+gitea:
+  admin:
+    # Credentials live in the gitea-admin-credentials secret (keys
+    # username/password). email/passwordMode stay inline — not sensitive.
+    existingSecret: gitea-admin-credentials
+    email: "gitea@agent-harness.local"
+    passwordMode: keepUpdated
+
+  metrics:
+    enabled: false # flips on under `full` once kube-prometheus-stack lands (A18)
+
+  # External Postgres: point at the shared instance, dedicated `gitea` DB+user.
+  config:
+    database:
+      DB_TYPE: postgres
+      HOST: postgres-postgresql.agent-platform.svc.cluster.local:5432
+      NAME: gitea
+      USER: gitea
+      SSL_MODE: disable
+    server:
+      # ROOT_URL drives webhook callback URLs and clone URLs. In-cluster DNS so
+      # workers (and the orchestrator) reach it; operators port-forward :3000.
+      ROOT_URL: http://gitea-http.agent-platform.svc.cluster.local:3000/
+    webhook:
+      # Local sandbox: allow webhooks to in-cluster services (capture-shim and,
+      # post-bootstrap, the orchestrator). Gitea blocks private/loopback hosts
+      # by default, which would drop our capture POST.
+      ALLOWED_HOST_LIST: "*"
+
+  # DB password injected as an env var → [database] PASSWD, so it never lands
+  # in the rendered app.ini ConfigMap.
+  additionalConfigFromEnvs:
+    - name: GITEA__database__PASSWD
+      valueFrom:
+        secretKeyRef:
+          name: gitea-postgres
+          key: password

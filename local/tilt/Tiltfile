@@ -1,0 +1,103 @@
+# Tiltfile — hot-reload inner loop for the harness control plane (objective A19).
+#
+# What this gives you: edit a .go file in cmd/orchestrator, cmd/dispatcher, or
+# internal/, and the change is live in the running pod in <10s — no
+# rebuild-image / k3d-import / kubectl-rollout cycle. Tilt syncs the changed
+# files into the pod (live_update); `air` inside the dev container (see
+# cmd/<svc>/Dockerfile.dev + local/tilt/*.air.toml) recompiles and restarts the
+# process in place.
+#
+# Prerequisites (run these first):
+#   make dev-tools     # install pinned tilt + air (one-time, see install-tools.sh)
+#   make cluster-up    # k3d cluster + local registry
+#   make deploy        # platform services (Postgres/MinIO/Gitea), secrets,
+#                      # ConfigMaps, and the worker-job-template this Tiltfile's
+#                      # Deployments depend on. Tilt then OWNS the orchestrator +
+#                      # dispatcher Deployments and swaps in the live dev images.
+#
+# Then:  make tilt     # == tilt up -f local/tilt/Tiltfile  (from repo root)
+#
+# Only the orchestrator + dispatcher are hot-reloaded — they are the long-lived
+# Go services A19 targets. The worker is a per-task Job (not a running service);
+# its image comes from `make deploy`'s build-images.sh import, unchanged here.
+
+# Tilt sets the working dir to this file's directory (local/tilt); the Go build
+# context is the repo root (one go.mod), two levels up.
+root = os.path.abspath(os.path.join(os.getcwd(), '..', '..'))
+
+# Guard: never let Tilt touch a non-local cluster. k3d names the context
+# 'k3d-<cluster>' — our cluster is 'agent-local'.
+allow_k8s_contexts('k3d-agent-local')
+if k8s_context() != 'k3d-agent-local':
+    fail("Tilt targets the local k3d cluster only (context 'k3d-agent-local'); " +
+         "current context is '%s'. Run `make cluster-up` and retry." % k8s_context())
+
+# Registry wiring (A19 caveat, verified live on k3d 5.8.3). The managed registry
+# is reachable IN the cluster as 'agent-local-registry:5000' (its container is
+# NOT 'k3d-'-prefixed when created with an explicit name — see
+# local/k3d/agent-local.yaml) and FROM the host as 'localhost:5001' (hostPort).
+# Tilt builds + pushes to the host address, then rewrites in-manifest image refs
+# to the in-cluster address so containerd pulls via the HTTP mirror.
+default_registry('localhost:5001', host_from_cluster='agent-local-registry:5000')
+
+# --- dev image builds with live_update sync (host -> pod) -----------------
+# Tilt matches these image names to the `image:` fields in the Deployments below
+# (orchestrator:local / dispatcher:local) and rewrites them to the registry.
+docker_build(
+    'orchestrator',
+    context=root,
+    dockerfile=os.path.join(root, 'cmd/orchestrator/Dockerfile.dev'),
+    live_update=[
+        sync(os.path.join(root, 'cmd/orchestrator'), '/src/cmd/orchestrator'),
+        sync(os.path.join(root, 'internal'), '/src/internal'),
+    ],
+)
+docker_build(
+    'dispatcher',
+    context=root,
+    dockerfile=os.path.join(root, 'cmd/dispatcher/Dockerfile.dev'),
+    live_update=[
+        sync(os.path.join(root, 'cmd/dispatcher'), '/src/cmd/dispatcher'),
+        sync(os.path.join(root, 'internal'), '/src/internal'),
+        sync(os.path.join(root, 'prompts'), '/src/prompts'),
+    ],
+)
+
+# --- the two Deployments Tilt manages -------------------------------------
+# These files also carry the dispatcher's RBAC + both Services (idempotent
+# re-apply). Everything else (ConfigMaps, Secrets, worker-job-template,
+# platform services) is owned by `make deploy` and must already exist.
+def dev_manifest(path):
+    # Relax the container memory limit for the DEV path only. The production
+    # manifests cap memory at 256Mi — right for the compiled distroless binary,
+    # but the dev image runs `go build` IN the pod (air), and the compiler needs
+    # far more (the dispatcher build OOMKilled at 256Mi). Bump to 1.5Gi here;
+    # the committed manifests stay untouched.
+    objs = decode_yaml_stream(read_file(path))
+    for o in objs:
+        if o['kind'] == 'Deployment':
+            for c in o['spec']['template']['spec']['containers']:
+                # Merge, don't replace: bump only the memory limit so any other
+                # limit/request the prod manifest grows later (e.g. a CPU cap)
+                # isn't silently stripped from the dev pod.
+                res = c.get('resources', {})
+                limits = res.get('limits', {})
+                limits['memory'] = '1536Mi'
+                res['limits'] = limits
+                requests = res.get('requests', {})
+                requests.setdefault('cpu', '50m')
+                requests['memory'] = '256Mi'
+                res['requests'] = requests
+                c['resources'] = res
+    return encode_yaml_stream(objs)
+
+k8s_yaml([
+    dev_manifest(os.path.join(root, 'local/manifests/platform/orchestrator.yaml')),
+    dev_manifest(os.path.join(root, 'local/manifests/platform/dispatcher.yaml')),
+])
+
+k8s_resource('orchestrator', port_forwards=['8080:8080'], labels=['control-plane'])
+k8s_resource('dispatcher', port_forwards=['9090:9090'], labels=['control-plane'])
+
+print("Tilt up. Edit cmd/orchestrator, cmd/dispatcher, or internal/ — air rebuilds in-pod.")
+print("Orchestrator http://localhost:8080  |  dispatcher metrics http://localhost:9090/metrics")

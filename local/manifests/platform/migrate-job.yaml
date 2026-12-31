@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: migrate
+    app.kubernetes.io/component: schema
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+        app.kubernetes.io/component: schema
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          # Pin to a specific golang-migrate release. Bump deliberately.
+          image: migrate/migrate:v4.17.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - "-path=/migrations"
+            - "-database=$(DATABASE_URL)"
+            - "up"
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-dsn
+                  key: DATABASE_URL
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+      volumes:
+        - name: migrations
+          configMap:
+            # Populated by kustomize configMapGenerator from local/migrations/.
+            name: migrations

@@ -1,0 +1,13 @@
+{
+  "_comment": "The JSON fake-Slack url-encodes into payload= when an operator clicks a TUI button, posted application/x-www-form-urlencoded to the orchestrator's /slack/interactive (v0-signed when SLACK_SIGNING_SECRET is set). action_id is the decision (resume|defer|cancel); value (and metadata.task_id) carry the task uuid.",
+  "type": "block_actions",
+  "user": { "id": "operator", "name": "operator" },
+  "actions": [
+    {
+      "type": "button",
+      "action_id": "resume",
+      "value": "0190f8a1-2b3c-7def-8a90-112233445566"
+    }
+  ],
+  "metadata": { "task_id": "0190f8a1-2b3c-7def-8a90-112233445566" }
+}

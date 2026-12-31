@@ -1,0 +1,63 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The SQL files live at local/migrations/ (above this kustomization root), so
+# this build must run with --load-restrictor LoadRestrictionsNone. Bootstrap:
+#
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone local/manifests/platform/ \
+#     | kubectl apply -f -
+#
+# Wired into local/scripts/cluster-up.sh in A4.
+
+namespace: agent-platform
+
+resources:
+  - migrate-job.yaml
+  - harness-config.yaml
+  - orchestrator.yaml
+  - intake-rbac.yaml
+  - dispatcher.yaml
+  - fake-slack.yaml
+
+# Hash suffix is disabled so the Job spec can reference a stable name and the
+# bootstrap script stays re-runnable without spawning a new Job per apply.
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: migrations
+    files:
+      - ../../migrations/000001_init.up.sql
+      - ../../migrations/000001_init.down.sql
+      - ../../migrations/000002_rev21_job_outcomes.up.sql
+      - ../../migrations/000002_rev21_job_outcomes.down.sql
+      - ../../migrations/000003_b8c_project_toolchain.up.sql
+      - ../../migrations/000003_b8c_project_toolchain.down.sql
+      - ../../migrations/000004_b5_task_budget.up.sql
+      - ../../migrations/000004_b5_task_budget.down.sql
+      - ../../migrations/000005_acceptance_checks.up.sql
+      - ../../migrations/000005_acceptance_checks.down.sql
+      - ../../migrations/000006_b5_pr_approval_gate.up.sql
+      - ../../migrations/000006_b5_pr_approval_gate.down.sql
+      - ../../migrations/000007_verify_gate.up.sql
+      - ../../migrations/000007_verify_gate.down.sql
+      - ../../migrations/000008_verify_gate_lifecycle.up.sql
+      - ../../migrations/000008_verify_gate_lifecycle.down.sql
+      - ../../migrations/000009_factory_intake.up.sql
+      - ../../migrations/000009_factory_intake.down.sql
+      - ../../migrations/000010_factory_plans.up.sql
+      - ../../migrations/000010_factory_plans.down.sql
+      - ../../migrations/000011_fleet_safety.up.sql
+      - ../../migrations/000011_fleet_safety.down.sql
+      - ../../migrations/000012_pod_termination.up.sql
+      - ../../migrations/000012_pod_termination.down.sql
+      - ../../migrations/000013_review_evidence.up.sql
+      - ../../migrations/000013_review_evidence.down.sql
+      - ../../migrations/000014_review_merge_workflow.up.sql
+      - ../../migrations/000014_review_merge_workflow.down.sql
+  # The worker Job template the dispatcher reads and substitutes per job. Keyed
+  # as job.yaml; mounted at /etc/worker/job.yaml (see dispatcher.yaml). This is
+  # the committed env-contract template, not an applied manifest.
+  - name: worker-job-template
+    files:
+      - job.yaml=../worker/job.yaml

@@ -1,0 +1,99 @@
+# Fluent Bit values for local mode (objective A16) — OCI chart
+# fluent-bit-collector 1.0.0 (Fluent Bit 5.x, YAML config). DaemonSet tailing
+# container logs and shipping to Loki.
+#
+#   helm upgrade --install fluent-bit \
+#     oci://ghcr.io/fluent/helm-charts/fluent-bit-collector --version 1.0.0 \
+#     -n agent-observability -f local/charts/values/fluent-bit-values.yaml
+#
+# Contract (local-setup-plan §"Substitution-seam mapping" log-shipping row):
+#   - low-cardinality LABELS: namespace / pod / container
+#   - task_id / job_id ride in Loki structured_metadata (not labels)
+#   - the stored line stays JSON (line_format json) so the §4.1 assertion
+#     `{namespace="…"} | json | task_id="X"` extracts task_id at query time.
+# Harness app logs are slog JSON (single line), so the parser filter below
+# merges their fields (incl. task_id) to the record root.
+
+# Name the DaemonSet `fluent-bit` (not the chart's fluent-bit-fluent-bit-collector).
+fullnameOverride: fluent-bit
+
+# Host mounts. Drop the chart's default /etc/machine-id (type File) — k3d's
+# containerized node has no such file, so the default mount wedges the pod in
+# ContainerCreating. Keep /var/log (the container logs the tail input reads).
+hostVolumes:
+  - name: logs
+    hostPath:
+      path: /var/log
+      type: Directory
+    mountPath: /var/log
+
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 128Mi }
+
+config:
+  service:
+    log_level: info
+    http_listen: 0.0.0.0
+
+  parsers:
+    # Required default (chart references it from the tail tag_regex).
+    - name: kubernetes-tag
+      format: regex
+      regex: ^(?<namespace_name>[^.]+)\.(?<pod_name>[^.]+)\.(?<container_name>[^.]+)
+    # Parses a harness app log line (slog JSON) so task_id/job_id/etc. become
+    # record keys.
+    - name: applog-json
+      format: json
+
+  pipeline:
+    inputs:
+      - name: tail
+        alias: k8s-logs
+        path: /var/log/containers/*.log
+        tag_regex: (?<pod_name>[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)_(?<namespace_name>[^_]+)_(?<container_name>.+)-
+        tag: kube.<namespace_name>.<pod_name>.<container_name>
+        # Tail only NEW log lines, not the node's entire log history — backfill
+        # would burst past Loki's rate limit (429) and replay days-old entries
+        # that get rejected as "too far behind" (400). New pods (the worker) are
+        # still read in full since their files appear after Fluent Bit starts.
+        read_from_head: false
+        multiline.parser: cri
+        skip_long_lines: true
+        skip_empty_lines: true
+        storage.type: ${STORAGE_TYPE_PREFER_FS}
+        db: ${STORAGE_PATH}/tail.db
+        processors:
+          logs:
+            - name: kubernetes
+              use_kubelet: ${KUBELET_ENDPOINT}
+              kubelet_host: ${NODE_IP}
+              kubelet_port: 10250
+              kube_tag_prefix: kube.
+              regex_parser: kubernetes-tag
+              k8s-logging.parser: true
+              k8s-logging.exclude: true
+
+    filters:
+      # Merge the app's JSON log line (the `log` field after the CRI parser)
+      # into the record root, keeping the kubernetes metadata (reserve_data).
+      # Lines that aren't JSON are left untouched.
+      - name: parser
+        match: kube.*
+        key_name: log
+        parser: applog-json
+        reserve_data: true
+
+    outputs:
+      - name: loki
+        match: kube.* # only the tagged container logs (not any future input)
+        host: loki.agent-observability.svc.cluster.local
+        port: 3100
+        # Low-cardinality stream labels.
+        labels: job=harness, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
+        # High-cardinality identifiers go in structured_metadata, not labels.
+        # (trace_id is reserved for Phase B tracing; task_id/job_id are emitted
+        # by the worker.)
+        structured_metadata: task_id=$task_id, job_id=$job_id
+        # Keep the whole record as a JSON line so `| json | task_id` works.
+        line_format: json

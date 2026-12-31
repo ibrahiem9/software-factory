@@ -1,0 +1,92 @@
+# kube-prometheus-stack — trimmed metrics profile for LOCAL_PROFILE=full only
+# (objective A18). Installed into agent-observability by deploy.sh ONLY when
+# LOCAL_PROFILE=full; the default smoke profile never installs it (keeps the
+# 4GB/2-core laptop target). See local-setup-plan.md §"Stack summary" + the
+# resource-budget table (Prometheus 250m/512Mi, Grafana 50m/128Mi, operator
+# 50m/64Mi, kube-state-metrics 50m/128Mi, node-exporter 20m/32Mi).
+#
+# Chart: prometheus-community/kube-prometheus-stack 84.3.0
+# Release name MUST be `kube-prometheus-stack` so the Prometheus Service resolves
+# as `kube-prometheus-stack-prometheus` (aws-local-test-plan.md §4.2 port-forward).
+#
+# What this trims vs the chart defaults, and why:
+#   - Alertmanager OFF — no paging surface in local mode.
+#   - Operator admission webhooks OFF — the cert-gen Jobs wedge on k3d and add
+#     no value for a single-tenant local stack.
+#   - k3s control-plane scrape jobs OFF (kube-controller-manager/scheduler/proxy/
+#     etcd) — they live inside the single k3s server container and aren't
+#     reachable on the standard ports, so they'd be permanently-down targets.
+#   - Ephemeral storage (emptyDir) + 3h retention — local runs are minutes.
+#   - serviceMonitor/podMonitor selectors widened so Prometheus discovers OUR
+#     monitors (local/manifests/observability), which carry no Helm release label.
+
+alertmanager:
+  enabled: false
+
+# The operator itself: small, and skip the webhook cert machinery.
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+# k3s runs the control plane inside one container; these targets are unreachable
+# on a default k3d cluster, so disable them to avoid permanently-down targets.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 3h
+    scrapeInterval: 30s
+    # Discover the harness ServiceMonitors/PodMonitors, which don't carry the
+    # chart's release label. Without these, Prometheus would scrape only the
+    # stack's own components and never the orchestrator/dispatcher/worker.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    # Ephemeral: no storageSpec → emptyDir. Disposable, fits the local target.
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits: { memory: 768Mi }
+
+grafana:
+  enabled: true
+  # Service name `grafana` (vs the default `kube-prometheus-stack-grafana`) so
+  # the documented port-forward `svc/grafana 3001:80` and the §4.2 /api/health
+  # check resolve.
+  fullnameOverride: grafana
+  # Admin creds from a Secret seeded by deploy.sh (not baked into values).
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Default kube/compute dashboards + the datasource sidecar are on by default;
+  # keep them — the `full` acceptance is that default dashboards load.
+  defaultDashboardsEnabled: true
+  persistence:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 64Mi }

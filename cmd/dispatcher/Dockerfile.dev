@@ -1,0 +1,24 @@
+# Dev image for the Tilt inner loop (objective A19). NOT for production — the
+# clean distroless build lives in cmd/dispatcher/Dockerfile.
+#
+# Carries the Go toolchain + `air` so the dispatcher recompiles/restarts in
+# place when Tilt syncs changed source into /src. See cmd/orchestrator/Dockerfile.dev
+# for the full rationale. air pin must match local/.tool-versions (air 1.62.0).
+FROM golang:1.24-alpine AS dev
+RUN apk add --no-cache git
+WORKDIR /src
+
+RUN go install github.com/air-verse/air@v1.62.0
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Initial source. Tilt live_update syncs subsequent edits over these paths.
+# prompts/ is embedded by the dispatcher, so it is synced too (see Tiltfile).
+COPY cmd ./cmd
+COPY internal ./internal
+COPY prompts ./prompts
+COPY local/tilt/dispatcher.air.toml ./.air.toml
+
+EXPOSE 9090
+ENTRYPOINT ["air", "-c", ".air.toml"]

@@ -1,0 +1,63 @@
+# k3d cluster config for software-factory local mode.
+#
+# Base config: no Claude/Codex bind-mounts. Those are added by
+# cluster-up.sh via --volume CLI flags when RUNTIME_AUTH=*** ,
+# per master-plan rev 20 (host-mount is a single-operator fallback,
+# not the default path).
+#
+# Versions: schema apiVersion k3d.io/v1alpha5 is k3d v5.8.x compatible.
+
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: agent-local
+
+servers: 1
+agents: 0
+
+image: docker.io/rancher/k3s:v1.31.5-k3s1
+
+# Disable Traefik — we ship our own ingress story later (A6+). One
+# fewer moving part on the smoke profile node-budget.
+options:
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
+
+# Expose 80/443 on the host loopback for ingress-driven services later
+# (Gitea web UI, MinIO console). Bound to 127.0.0.1 to keep the laptop
+# / EC2 box from advertising the cluster to the network.
+ports:
+  - port: 127.0.0.1:8080:80
+    nodeFilters:
+      - loadbalancer
+  - port: 127.0.0.1:8443:443
+    nodeFilters:
+      - loadbalancer
+
+# Local registry for Tilt-built images (A19). Created on first
+# cluster-up; persists across cluster restarts.
+#
+# A19 caveat (TODO #36) RESOLVED, verified live on k3d 5.8.3: the worry was that
+# k3d prefixes the registry container with 'k3d-' so the mirror would need
+# 'k3d-agent-local-registry'. It does NOT — with an explicit `name:` here the
+# container and its in-cluster network alias are exactly 'agent-local-registry'
+# (host-side: localhost:5001 via hostPort). The node reaches
+# http://agent-local-registry:5000 directly, so this unprefixed key is correct;
+# adding the 'k3d-' prefix would point at a nonexistent host. The Tiltfile's
+# default_registry(host_from_cluster='agent-local-registry:5000') matches this.
+registries:
+  create:
+    name: agent-local-registry
+    host: 0.0.0.0
+    hostPort: "5001"
+  config: |
+    mirrors:
+      "agent-local-registry:5000":
+        endpoint:
+          - http://agent-local-registry:5000

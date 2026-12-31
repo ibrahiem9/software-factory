@@ -1,0 +1,11 @@
+{
+  "channel": "agent-harness",
+  "text": "⛔ Task 0190f8a1-2b3c-7def-8a90-112233445566 is blocked. Resume to retry, or cancel.",
+  "metadata": {
+    "event_type": "approval_request",
+    "event_payload": {
+      "task_id": "0190f8a1-2b3c-7def-8a90-112233445566",
+      "approval": true
+    }
+  }
+}

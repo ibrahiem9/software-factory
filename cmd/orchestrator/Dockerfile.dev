@@ -1,0 +1,31 @@
+# Dev image for the Tilt inner loop (objective A19). NOT for production — the
+# clean distroless build lives in cmd/orchestrator/Dockerfile.
+#
+# This image carries the full Go toolchain + `air` (github.com/air-verse/air)
+# so the orchestrator can recompile and restart IN PLACE when Tilt syncs changed
+# source into /src. Tilt's live_update (local/tilt/Tiltfile) does the host->pod
+# file sync; air does the in-container rebuild. Result: sub-10s edit->running.
+#
+# Build/run is driven by Tilt, not build-images.sh:
+#   docker_build('orchestrator', '.', dockerfile='cmd/orchestrator/Dockerfile.dev', ...)
+#
+# air pin must match local/.tool-versions (air 1.62.0 — the newest air that
+# still builds on Go 1.24; 1.63.0+ require Go 1.25).
+FROM golang:1.24-alpine AS dev
+RUN apk add --no-cache git
+WORKDIR /src
+
+# air is the in-container live-reload daemon. Pin matches .tool-versions.
+RUN go install github.com/air-verse/air@v1.62.0
+
+# Warm the module cache so the first in-pod build is fast.
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Initial source. Tilt live_update syncs subsequent edits over these paths.
+COPY cmd ./cmd
+COPY internal ./internal
+COPY local/tilt/orchestrator.air.toml ./.air.toml
+
+EXPOSE 8080
+ENTRYPOINT ["air", "-c", ".air.toml"]

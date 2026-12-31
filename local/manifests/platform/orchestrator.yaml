@@ -1,0 +1,103 @@
+# Orchestrator Deployment (objective A13). The long-lived control plane: the
+# Git-provider webhook receiver, the manual POST /tasks override, and the
+# task-lifecycle reconcile loop (rev 21 — master-plan §"Queue and workflow
+# engine"). It does NOT shell `claude`. Single replica in Phase A; the reconcile
+# loop is idempotent so scaling out is safe later (no leader election needed —
+# only the dispatcher contends).
+#
+# (unverified) until applied to a live k3d cluster — the env contract + image
+# are statically validated only (master-plan local-mode verification posture).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: orchestrator
+    app.kubernetes.io/component: control-plane
+    app.kubernetes.io/part-of: software-factory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orchestrator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: orchestrator
+        app.kubernetes.io/part-of: software-factory
+    spec:
+      serviceAccountName: factory-intake
+      containers:
+        - name: orchestrator
+          # Built + imported by A19 (Tilt); overridable via the kustomization
+          # images: transformer. Not pullable until that build lands.
+          image: orchestrator:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef: { name: harness-config }
+          env:
+            - name: ORCHESTRATOR_LISTEN_ADDR
+              value: ":8080"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: postgres-dsn, key: DATABASE_URL }
+            # The HMAC secret VALUE (vs the name in GIT_WEBHOOK_SECRET). Seeded
+            # by seed-secrets.sh from GITEA_WEBHOOK_SECRET.
+            - name: GIT_WEBHOOK_SECRET_VALUE
+              valueFrom:
+                secretKeyRef: { name: git-webhook-secret, key: value }
+            # The Slack signing-secret VALUE used to verify inbound
+            # /slack/interactive callbacks (vs the name in SLACK_SIGNING_SECRET).
+            # Empty disables verification (local default); seeded by seed-secrets.sh.
+            - name: SLACK_SIGNING_SECRET_VALUE
+              valueFrom:
+                secretKeyRef: { name: slack-signing-secret, key: value }
+            # The Git push/PR/issue token VALUE — consumed by polling ingestion
+            # (GIT_POLL_INTERVAL; B8b) AND by the B5 PR-open approval gate's
+            # orchestrator-opens-PR path. Optional so the webhook-only Gitea deploy
+            # starts without it. This default is the GitHub-mode secret name; for
+            # the Gitea profile the token lives under GIT_TOKEN_SECRET_NAME
+            # (gitea-bot-token), so deploy.sh repoints this secretKeyRef to that
+            # secret after minting the bot token. For a real GitHub run, seed
+            # git-bot-token (key: token) with the PAT.
+            - name: GIT_TOKEN
+              valueFrom:
+                secretKeyRef: { name: git-bot-token, key: token, optional: true }
+            - name: FACTORY_STOP_TOKEN
+              valueFrom:
+                secretKeyRef: { name: factory-safety-tokens, key: stop, optional: true }
+            - name: FACTORY_RESUME_TOKEN
+              valueFrom:
+                secretKeyRef: { name: factory-safety-tokens, key: resume, optional: true }
+            - name: FACTORY_INTAKE_TOKEN
+              valueFrom:
+                secretKeyRef: { name: factory-intake-token, key: token, optional: true }
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: { name: minio-credentials, key: rootUser, optional: true }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: minio-credentials, key: rootPassword, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: orchestrator
+spec:
+  selector:
+    app.kubernetes.io/name: orchestrator
+  ports:
+    - { name: http, port: 8080, targetPort: http }

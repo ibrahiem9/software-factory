@@ -1,0 +1,120 @@
+# CI (objective A20). Two jobs:
+#   test  — build + lint + unit/integration tests against a Postgres service.
+#           Fast, runs on every push/PR.
+#   smoke — full k3d bring-up + `make smoke` (stub profile): the §4.1 end-to-end
+#           checklist (task→Job→PR→MinIO artifact→fake-Slack→Loki). Covers
+#           MinIO/Gitea/Loki end-to-end, so the `test` job leaves the blobstore
+#           S3 round-trip (S3TEST_BUCKET) to skip rather than stand up a flaky
+#           MinIO service container here.
+#
+# `make full` / `make soak` stay local — they need real-Claude budget / long
+# runtimes unsuited to on-push CI.
+name: CI
+
+on:
+  push:
+    branches: [main] # post-merge on main; PRs are covered by pull_request
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: agent
+          POSTGRES_PASSWORD: agent
+          POSTGRES_DB: agent_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agent -d agent_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # The integration tests self-apply migrations (idempotent m.Up()) and
+      # share this DB, so -p 1 serializes packages (see LESSONS.md — shared-DB
+      # integration tests need queue-clearing + -p 1). Unset => those tests skip.
+      PGTEST_DSN: postgres://agent:agent@localhost:5432/agent_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l cmd internal)"
+          if [[ -n "${unformatted}" ]]; then
+            echo "These files are not gofmt-clean:"; echo "${unformatted}"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: go build
+        run: go build ./...
+      - name: go test
+        run: go test -p 1 ./...
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+      - name: Install pinned k3d / kubectl / helm
+        run: |
+          set -euo pipefail
+          pin() { awk -v k="$1" '$1==k {print $2; exit}' local/.tool-versions; }
+          K3D_V="$(pin k3d)"; KUBECTL_V="$(pin kubectl)"; HELM_V="$(pin helm)"
+          curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh" \
+            | TAG="v${K3D_V}" bash
+          curl -fsSLO "https://dl.k8s.io/release/v${KUBECTL_V}/bin/linux/amd64/kubectl"
+          sudo install -m 0755 kubectl /usr/local/bin/kubectl && rm kubectl
+          curl -fsSL "https://get.helm.sh/helm-v${HELM_V}-linux-amd64.tar.gz" -o /tmp/helm.tgz
+          tar -xzf /tmp/helm.tgz -C /tmp linux-amd64/helm
+          sudo install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
+          k3d version; kubectl version --client; helm version --short
+      - name: Generate CI .env.local (stub profile — no real credentials needed)
+        run: |
+          cat > .env.local <<'EOF'
+          RUNTIME_AUTH=apikey
+          ANTHROPIC_API_KEY=sk-ant-ci-stub-not-a-real-key
+          # POSTGRES_USER/DB must be 'agentdb' — postgres-values.yaml hardcodes
+          # auth.username/database to agentdb, so the app user the chart creates
+          # is agentdb. A mismatched name makes migrate's DSN connect as a
+          # nonexistent role ("password authentication failed").
+          POSTGRES_USER=agentdb
+          POSTGRES_PASSWORD=agentpw
+          POSTGRES_DB=agentdb
+          POSTGRES_SUPERUSER_PASSWORD=superpw
+          GITEA_ADMIN_USER=giteaadmin
+          GITEA_ADMIN_PASSWORD=giteaadminpw
+          GITEA_DB_PASSWORD=giteadbpw
+          GITEA_WEBHOOK_SECRET=ci-webhook-secret
+          MINIO_ROOT_USER=minioadmin
+          MINIO_ROOT_PASSWORD=minioadminpw
+          EOF
+      - name: make smoke
+        run: make smoke
+        timeout-minutes: 20
+      - name: Upload smoke result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-result
+          path: local/.smoke-result.json
+          if-no-files-found: error
+          include-hidden-files: true
+      - name: Tear down cluster
+        if: always()
+        run: make clean

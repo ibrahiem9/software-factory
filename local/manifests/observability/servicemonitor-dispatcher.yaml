@@ -1,0 +1,22 @@
+# ServiceMonitor for the dispatcher (objective A18, LOCAL_PROFILE=full only).
+# The dispatcher has no API of its own; internal/metrics.Serve exposes /metrics
+# on the `metrics` port (9090), fronted by the dispatcher Service. Applied by
+# deploy.sh after the CRDs exist — never in the smoke profile.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dispatcher
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: dispatcher
+    app.kubernetes.io/part-of: software-factory
+spec:
+  namespaceSelector:
+    matchNames: ["agent-platform"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dispatcher
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

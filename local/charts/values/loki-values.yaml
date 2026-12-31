@@ -1,0 +1,87 @@
+# Loki values for local mode (objective A16) — chart grafana/loki 6.55.0
+# (Loki 3.6.x). Single-binary, filesystem storage, auth disabled, short
+# retention: enough to ship + query harness logs in a smoke run, not a
+# production store. The heavy SSD-cache / gateway / canary components are off so
+# it schedules on one small k3d node.
+#
+#   helm upgrade --install loki grafana/loki --version 6.55.0 \
+#     -n agent-observability -f local/charts/values/loki-values.yaml
+#
+# Queryable at svc/loki:3100 (gateway disabled) — see aws-local-test-plan §4.1.
+
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  # tsdb + v13 schema is required for structured_metadata (task_id/job_id/
+  # trace_id ride there, not in labels — local-setup-plan §"Substitution-seam").
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  storage:
+    type: filesystem
+  limits_config:
+    allow_structured_metadata: true
+    retention_period: 24h
+    volume_enabled: true
+    # Generous local limits so a Fluent Bit backfill burst isn't rate-limited
+    # (429), and accept any timestamp so node backfill isn't "too far behind"
+    # (400). This is a local single-node log store, not a multi-tenant prod one.
+    ingestion_rate_mb: 32
+    ingestion_burst_size_mb: 64
+    per_stream_rate_limit: 32MB
+    per_stream_rate_limit_burst: 64MB
+    reject_old_samples: false
+  # Actually enforce retention_period (the compactor's retention is off by
+  # default — without this, retention_period is only a query-time bound and the
+  # PVC fills).
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  analytics:
+    reporting_enabled: false
+
+singleBinary:
+  replicas: 1
+  # Loki's data dir (/var/loki) must be writable; the container root is
+  # read-only, so back it with a small PVC (k3s ships the local-path
+  # provisioner as the default StorageClass). Disposable with the cluster.
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+# SingleBinary mode: scale the distributed components to zero.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# Trim everything not needed for a local single-node log store.
+gateway:
+  enabled: false # query svc/loki:3100 directly
+chunksCache:
+  enabled: false # avoids a memcached StatefulSet
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+monitoring:
+  selfMonitoring:
+    enabled: false
+    grafanaAgent:
+      installOperator: false

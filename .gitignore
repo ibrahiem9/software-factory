@@ -1,0 +1,18 @@
+.claude/settings.local.json
+.codex
+
+# Local secrets file populated from local/.env.local.example.
+# Contains POSTGRES_PASSWORD, ANTHROPIC_API_KEY, etc. Never commit.
+.env.local
+
+# Compiled binaries dropped at the repo root by `go build ./cmd/<name>`
+# (without -o) — they build to the current directory by default.
+/capture-shim
+/claude-stub
+/dispatcher
+/fake-slack
+/orchestrator
+/worker
+local/.smoke-result.json
+local/.full-result.json
+local/.soak-result.json

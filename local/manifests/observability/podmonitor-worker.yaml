@@ -1,0 +1,25 @@
+# PodMonitor for worker Jobs (objective A18, LOCAL_PROFILE=full only).
+#
+# Worker pods are short-lived batch Jobs with no Service, so a PodMonitor (not a
+# ServiceMonitor) scrapes them directly by pod label while they're alive. A
+# `full`-profile run lasts minutes, so the 15s interval catches several scrapes;
+# the worker sets agent_worker_up=1 at startup so the target reads `up` as soon
+# as it's discovered. Applied after the CRDs exist — never in the smoke profile.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: worker
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/part-of: software-factory
+spec:
+  namespaceSelector:
+    matchNames: ["agent-platform"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s

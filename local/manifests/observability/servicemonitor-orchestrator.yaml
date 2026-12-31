@@ -1,0 +1,26 @@
+# ServiceMonitor for the orchestrator (objective A18, LOCAL_PROFILE=full only).
+# The orchestrator serves /metrics on its existing API port (8080, named `http`
+# on the orchestrator Service). Applied by deploy.sh AFTER kube-prometheus-stack
+# installs the monitoring.coreos.com CRDs — never in the smoke profile.
+#
+# The Prometheus in agent-observability selects this across namespaces because
+# the values set serviceMonitorSelectorNilUsesHelmValues=false (no release label
+# required).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: orchestrator
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: orchestrator
+    app.kubernetes.io/part-of: software-factory
+spec:
+  namespaceSelector:
+    matchNames: ["agent-platform"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orchestrator
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

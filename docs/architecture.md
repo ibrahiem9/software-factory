@@ -1,0 +1,33 @@
+# Architecture and current seams
+
+## Control plane
+
+Keep the orchestrator and dispatcher as Kubernetes **Deployments** and workers as per-task **Jobs**. A DaemonSet is for placing a pod on every selected node and does not fit this control plane ([Kubernetes guide](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/)). The orchestrator owns intake, project/issue state, policy decisions, approvals, review and preview orchestration. The dispatcher leases ready tasks and renders scoped Jobs. Workers perform an isolated task and return artifacts and structured outcomes. A separate deterministic verifier Job can exercise an external resource when configured.
+
+The existing code already implements GitHub/Gitea issue ingestion, idempotent task creation, Postgres leasing, Jobs, per-project `worker_image`, `check_commands`, `acceptance_checks`, `verify_command`, `verify_gated`, and `extra_env`. It also has task-level cooperative halts and PR-open approval. F2 adds an authenticated artifact/manifest intake endpoint, content-addressed storage, durable run reservations, and private repository/namespace create/find reconciliation. Factory projects remain excluded from legacy task ingestion. F3 adds operator-authenticated plan proposal, exact revision approval, replay-safe GitHub issue publication and controlled stub scheduling; see the [F3 runbook](issue-planning.md). The dispatcher rechecks plan approval, dependencies, budgets and concurrency atomically. It does **not** yet execute factory model work, merge PRs autonomously, deploy previews, or enable unattended factory execution. F4 adds [durable fleet stop and recovery](fleet-safety.md), epoch checks across legacy/factory action paths, and scoped isolated stub grants; external credential adapters remain unavailable.
+
+| Component | Existing seam | MVP addition |
+| --- | --- | --- |
+| Orchestrator | GitHub/Gitea issue ingress, reconciliation, approval adapter | Artifact/manifest API, issue-plan approval, policy gate, reviewer and preview lifecycle |
+| Dispatcher | Postgres `SKIP LOCKED` leases and per-task Jobs | Dependency-ready queue, project concurrency and global stop epoch check |
+| Worker | Checkout, checks, MinIO artifact and PR creation | Scoped tool grants, structured evidence and merge-ready outcome |
+| Postgres | Projects/tasks/jobs/sessions/audit and budget/verify migrations | Intake/run/dependency/grant/review/preview/stop records with idempotency keys |
+| MinIO | S3-shaped task artifacts | Immutable research, evidence and private project knowledge prefixes |
+
+## State and storage
+
+Postgres is the durable source for project lifecycle, artifact digest and manifest version, run/issue/PR relationships, dependency edges, leases, budgets, capability grants, stop epoch, reviewer decisions, and audit events. Add migrations to the existing SQL schema; do not overload `tasks.halt_requested` for the global stop. Use unique keys for `(project, artifact digest, manifest version)` and issue external IDs. GitHub remains the human-readable issue record; Postgres prevents replay and drives scheduling.
+
+Keep the existing MinIO S3 interface for immutable research inputs, check/preview evidence, private project memory and project skills. Store objects under a project/org prefix with service-side access boundaries, content hashes and retention rules. Private project history stays in its org store. No full private artifact goes to a model router. An RWX filesystem is added only when a measured workflow requires POSIX sharing: Kubernetes volumes still need a real storage backend ([storage guide](https://kubernetes.io/docs/concepts/storage/); [NFS provisioner requirements](https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner)).
+
+## Scheduling and isolation
+
+Issue dependencies form an acyclic graph. Ready issues are those whose required predecessors have merged and passed validation. The dispatcher may lease multiple independent ready issues, subject to project concurrency, global capacity, and budgets. A failed or blocked predecessor parks descendants with an explicit reason. Each Job receives a scoped repository checkout, Kubernetes service account, tool profile, short-lived credential lease, time and cost limits, and a private evidence prefix. Work from different projects cannot share mutable workspaces.
+
+## Fleet-wide kill switch
+
+An authenticated operator can set a durable **global stopped** state from a control path that does not depend on an agent. The command increments a stop epoch and immediately prevents intake scheduling, new leases, credential issuance, retries, PR merge and preview deployment. At the same time, the controller revokes issued GitHub/model/MCP/browser grants and requests termination of **all active worker and verifier Jobs** across factory namespaces; workers also poll the epoch and exit. It does not wait for a cooperative grace period before terminating Jobs. An emergency Kubernetes operator command must be available if the orchestrator or policy store is down: suspend dispatch, delete active Jobs and revoke the broker's grants, then persist the stopped state before services resume. Record who triggered the stop, when, affected Jobs, revoked grants, and any cleanup failures. Alert the operator until termination and revocation are confirmed.
+
+The operator interface is `POST /admin/stop` with a reason and authenticated identity, `GET /admin/stop` for status, and `POST /admin/resume` for a separately authorized recovery. A stop writes the durable epoch before returning and is idempotent while already stopped. Its response lists active Jobs and grants and distinguishes `stopping` from `stopped_confirmed`; the latter requires observed Job termination and grant revocation. Every privileged action checks the epoch again immediately before the external call, preventing a lease or approval issued just before stop from racing into a merge. Short-lived provider tokens and broker-controlled egress limit calls already in flight. If a provider cannot confirm token revocation, the status remains incomplete and alerts persist.
+
+The stop is fail-closed: on policy-store uncertainty, no new privileged action is allowed. Restarting a Deployment must not clear it. Recovery requires a separate authenticated human action, a reconciliation of active Jobs/grants, and a new epoch; no old lease resumes automatically. Test the stop during active model/tool calls, concurrent Jobs, controller restart and broker failure, and verify that no agent can take a new action afterward. The current task-level budget halt is not this feature. Implement and exercise the global stop before enabling autonomous merge or preview deployment.

@@ -1,0 +1,61 @@
+# Bitnami postgresql chart 18.5.15 — local-mode values.
+#
+# Single-instance Postgres for the control-plane DB. Sized for a laptop / small
+# EC2: 256Mi requests, 8Gi PVC, ClusterIP, no metrics exporter (we'd ship those
+# via Prometheus in `full` profile — not the smoke path).
+#
+# Credentials live in the `postgres-credentials` k8s secret seeded by
+# local/scripts/seed-secrets.sh from .env.local. The chart reads these
+# specific keys via secretKeys.*:
+#   postgres-password   → POSTGRES superuser password
+#   password            → POSTGRES_USER (app user) password
+#
+# The app DSN (consumed by the migrate Job and later by orchestrator/dispatcher)
+# is published in a SEPARATE secret `postgres-dsn` with key DATABASE_URL.
+# seed-secrets.sh assembles that URL from the same .env.local values.
+
+# --- Auth surface ---------------------------------------------------------
+auth:
+  enablePostgresUser: true       # superuser stays enabled — migrations may need it
+  username: agentdb              # app user, owns the `agentdb` database
+  database: agentdb              # matches POSTGRES_DB in .env.local.example
+  existingSecret: postgres-credentials
+  secretKeys:
+    adminPasswordKey: postgres-password
+    userPasswordKey: password
+    # replicationPasswordKey unused — single-instance
+
+# --- Primary node ---------------------------------------------------------
+primary:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  persistence:
+    enabled: true
+    size: 8Gi
+    # storageClass left empty → k3d's default `local-path` provisioner.
+  service:
+    type: ClusterIP
+    ports:
+      postgresql: 5432
+
+# --- Read replicas: none for local mode ----------------------------------
+readReplicas:
+  replicaCount: 0
+
+# --- Metrics exporter: off in smoke profile ------------------------------
+# Flip this on under the `full` profile once kube-prometheus-stack lands (A18).
+metrics:
+  enabled: false
+
+# --- Architecture --------------------------------------------------------
+architecture: standalone        # no replication, no sync standby. One pod.
+
+# --- Networking ----------------------------------------------------------
+# No NetworkPolicy here — the base/networkpolicy-worker.yaml (A13) will scope
+# worker egress, but platform services stay open within the cluster.
+networkPolicy:
+  enabled: false

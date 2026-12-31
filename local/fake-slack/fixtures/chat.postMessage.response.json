@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "channel": "agent-harness",
+  "ts": "1718400000.000001",
+  "message": {
+    "text": "⛔ Task 0190f8a1-2b3c-7def-8a90-112233445566 is blocked. Resume to retry, or cancel."
+  }
+}

@@ -1,0 +1,81 @@
+# Shared substitution-seam config for the orchestrator + dispatcher Deployments
+# (objective A13). These are the deployment-wide values internal/config.Load
+# requires, plus the worker env contract the dispatcher forwards into each
+# rendered worker Job (see cmd/dispatcher passthroughVars + local/manifests/
+# worker/job.yaml). Local-mode values; EKS overrides via its own overlay.
+#
+# Secrets are NOT here — DATABASE_URL, the webhook HMAC value, and the Git bot
+# token come from k8s Secrets (postgres-dsn, git-webhook-secret, and the
+# GIT_TOKEN_SECRET_NAME secret), seeded by local/scripts/seed-secrets.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harness-config
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/part-of: software-factory
+data:
+  # Seam selectors (internal/config).
+  RUNTIME_AUTH: "apikey"              # smoke/default (master-plan rev 20): stub needs no creds; no HOST_CLAUDE_DIR. host-mount is an opt-in operator override for the full profile.
+  RUNTIME_ADAPTER: "stub"             # smoke profile; LOCAL_PROFILE=full flips to claude (A17)
+  BLOBSTORE_BACKEND: "s3"
+  SECRETSTORE_BACKEND: "k8s-env"
+  GIT_PROVIDER: "gitea"
+  APPROVAL_CHANNEL: "fake-slack"
+  LOG_SINK: "loki"
+  METRICS_BACKEND: "prometheus"
+  # Backend sub-config.
+  AWS_REGION: "us-east-1"
+  S3_BUCKET: "agent-harness-local"   # must match bootstrap-minio.sh (${S3_BUCKET:-agent-harness-local}) + §4.1
+  S3_ENDPOINT: "http://minio.agent-platform.svc.cluster.local:9000"
+  LOKI_URL: "http://loki.agent-platform.svc.cluster.local:3100"  # A16 stands up Loki; config only needs it non-empty
+  GIT_BASE_URL: "http://gitea-http.agent-platform.svc.cluster.local:3000"
+  # Git host the worker clones/pushes over HTTPS. Empty → falls back to
+  # GIT_BASE_URL (Gitea serves API + git from one host). GitHub serves the API
+  # from api.github.com but git from github.com, so the GitHub deploy sets this to
+  # "https://github.com" (GHES: "https://HOST"). Left empty for the Gitea default.
+  GIT_CLONE_BASE_URL: ""
+  GIT_WEBHOOK_SECRET: "git-webhook-secret"   # the *name* of the HMAC secret (worker template seam)
+  GIT_TOKEN_SECRET_NAME: "gitea-bot-token"   # secret holding the worker's push/PR token (key: token)
+  # Polling-ingestion interval (B8b). Empty disables polling (Gitea uses the
+  # webhook receiver). Set to a Go duration (e.g. "30s") to make the orchestrator
+  # poll each project's labeled issues — the local-mode path for a real GitHub
+  # repo with no public ingress. Requires GIT_TOKEN injected into the orchestrator
+  # (see orchestrator.yaml) so the issue-list API call is authenticated.
+  GIT_POLL_INTERVAL: ""
+  ANTHROPIC_SECRET_NAME: "anthropic-api-key" # secret the dispatcher injects as ANTHROPIC_API_KEY into apikey-mode worker Jobs (full profile)
+  # ApprovalChannel seam (A14). The orchestrator posts chat.postMessage here;
+  # both slack and fake-slack speak the same API, so the URL is the only knob.
+  SLACK_API_BASE_URL: "http://fake-slack.agent-platform.svc.cluster.local:13000"
+  SLACK_SIGNING_SECRET: "slack-signing-secret"  # the *name* of the signing secret (orchestrator + fake-slack read its value)
+  # Per-task cost cap (B5). The orchestrator's global default ceiling, in USD, on
+  # a single task's accumulated spend; the reconcile loop halts a task once its
+  # session_usage cost reaches this (or the project's task_budget_usd override).
+  # Empty/0 → global default disabled (only projects with an explicit override
+  # are capped). Set e.g. "5.00" before unsupervised/AFK runs.
+  AGENT_TASK_BUDGET_USD: ""
+  # PR-open approval gate (B5, the second half of the cost-cap guardrail). The
+  # deployment-wide default: "true" makes every run commit + push its branch but
+  # stop before opening the PR — the task parks at waiting_on_approval and a human
+  # approves in the fake-Slack/Slack TUI to open it. A project's
+  # require_pr_approval column overrides this. Empty/false (default) → PRs open
+  # inline. Read by the dispatcher (resolved into each worker Job) and consulted
+  # by the orchestrator (which opens the PR on approval). Set "true" for AFK runs.
+  AGENT_REQUIRE_PR_APPROVAL: ""
+  # Worker policy + run side-effects (forwarded into rendered worker Jobs).
+  WORKER_MAX_CONCURRENCY: "1"
+  WORKER_RUN_AS_UID: "1000"
+  ALLOWED_TOOLS: "Bash,Edit,Read,Write,Grep,Glob"
+  # ';'-separated, NOT newline-separated: the dispatcher renders this into a
+  # single-line quoted YAML env value on the worker Job, and YAML folds embedded
+  # newlines to spaces — which would merge these into one bogus command
+  # ("go build ./... go test ./..."). ';' survives the round-trip;
+  # cmd/worker.parseCheckCommands splits on it.
+  CHECK_COMMANDS: "go build ./... ; go test ./..."
+  GIT_USER: "agent-harness"
+  REVIEW_GIT_TOKEN_SECRET_NAME: "reviewer-git-token"
+  REVIEW_APP_ID: ""
+  REVIEW_APP_INSTALLATION_ID: ""
+  # Stub-adapter knobs (smoke profile only).
+  STUB_OUTCOME: "happy"
+  STUB_CHECK_FAIL_ROUNDS: "0"

@@ -1,0 +1,31 @@
+# air config for the orchestrator dev container (objective A19).
+#
+# Baked into cmd/orchestrator/Dockerfile.dev as /src/.air.toml and run as the
+# entrypoint. air watches the Go source that Tilt live_update syncs into /src,
+# rebuilds the static binary, and restarts the process in place — the
+# in-container half of the sub-10s hot-reload loop.
+#
+# The rebuilt binary inherits the pod env (DB DSN, ports, etc. from the
+# Deployment), so no env needs to be restated here.
+root = "/src"
+tmp_dir = "tmp"
+
+[build]
+  # Static build (matches the production Dockerfile's CGO_ENABLED=0).
+  cmd = "CGO_ENABLED=0 go build -o ./tmp/orchestrator ./cmd/orchestrator"
+  bin = "./tmp/orchestrator"
+  include_ext = ["go"]
+  # Watch this service's entrypoint + the shared internal packages it imports.
+  include_dir = ["cmd/orchestrator", "internal"]
+  exclude_dir = ["tmp"]
+  exclude_regex = ["_test\\.go"]
+  delay = 200          # ms debounce after a sync burst
+  stop_on_error = true # keep the last good binary running if a build fails
+  kill_delay = "500ms"
+  send_interrupt = true
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true

@@ -1,0 +1,197 @@
+# Worker Job template (objective A10, #27).
+#
+# One K8s Job per phase invocation. The dispatcher (A13) renders this template
+# per job — substituting the ${...} placeholders — and applies it. It is NOT
+# applied by any bootstrap script yet, so the cluster-dependent paths here are
+# (unverified) until A13 wires job creation; the env contract below is the
+# stable interface cmd/worker reads (see cmd/worker/main.go + internal/config).
+#
+# The initContainer + host-mount volumes are the RUNTIME_AUTH=host-mount
+# fallback variant (operator's ~/.claude/ bridged in). In the default
+# RUNTIME_AUTH=apikey path the dispatcher omits them and injects ANTHROPIC_API_KEY
+# from the SecretStore seam instead. See local-setup-plan.md §"Worker job
+# template" and master-plan.md rev 17/20.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: worker-${JOB_ID}
+  namespace: agent-platform
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/component: phase-runner
+    agent-harness/task-id: "${TASK_ID}"
+    agent-harness/phase: "${PHASE}"
+spec:
+  backoffLimit: 0 # jobs are immutable; a retry is a new Job (master-plan §jobs)
+  ttlSecondsAfterFinished: 3600
+  # Bounds a wedged worker (e.g. a hung child holding stdout open) at the right
+  # layer — cmd/worker runs on context.Background(), so the deadline lives on
+  # the Job, not a Go timeout. The dispatcher (A13) may override per phase.
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: worker
+        agent-harness/task-id: "${TASK_ID}"
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsUser: ${WORKER_RUN_AS_UID}
+        runAsGroup: ${WORKER_RUN_AS_UID}
+        fsGroup: ${WORKER_RUN_AS_UID}
+      initContainers:
+        # host-mount fallback only: copy the operator's ~/.claude into a
+        # writable emptyDir owned by the worker UID. Omitted in apikey mode.
+        - name: copy-creds
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /creds/claude && cp -r /host-claude/. /creds/claude/ && \
+              chown -R ${WORKER_RUN_AS_UID}:${WORKER_RUN_AS_UID} /creds
+          securityContext: { runAsUser: 0 } # needs root to chown
+          volumeMounts:
+            - { name: host-claude, mountPath: /host-claude, readOnly: true }
+            - { name: creds, mountPath: /creds }
+      containers:
+        - name: worker
+          image: ${WORKER_IMAGE}
+          imagePullPolicy: IfNotPresent
+          # Prometheus /metrics (A18). The worker serves it for the life of the
+          # run when METRICS_BACKEND=prometheus; the worker PodMonitor (full
+          # profile) scrapes this named port while the pod is alive.
+          ports:
+            - { name: metrics, containerPort: 9090 }
+          env:
+            # --- job/task identity (dispatcher-injected) ---
+            - { name: JOB_ID, value: "${JOB_ID}" }
+            - { name: TASK_ID, value: "${TASK_ID}" }
+            # Issue number for the A17 run prompt (the full worker re-fetches the
+            # issue title/body from Gitea to enrich it). Stub path ignores it.
+            - { name: ISSUE_NUMBER, value: "${ISSUE_NUMBER}" }
+            - { name: PHASE, value: "${PHASE}" }
+            - { name: PROMPT, value: "${PROMPT}" }
+            - { name: ALLOWED_TOOLS, value: "${ALLOWED_TOOLS}" }
+            # --- run side-effects: checkout + commit + PR (A12) ---
+            # WORKDIR is the task-branch checkout. cmd/worker clones the repo
+            # here at startup (worker.EnsureCheckout, A15) into the writable
+            # `workspace` volume below; REPO_OWNER/REPO_NAME + TASK_BRANCH/
+            # BASE_BRANCH drive the clone, commit, push, and PR.
+            - { name: WORKDIR, value: "${WORKDIR}" }
+            - { name: REPO_OWNER, value: "${REPO_OWNER}" }
+            - { name: REPO_NAME, value: "${REPO_NAME}" }
+            - { name: TASK_BRANCH, value: "${TASK_BRANCH}" }
+            - { name: BASE_BRANCH, value: "${BASE_BRANCH}" }
+            - { name: COMMIT_MESSAGE, value: "${COMMIT_MESSAGE}" }
+            - { name: PR_TITLE, value: "${PR_TITLE}" }
+            - { name: PR_BODY, value: "${PR_BODY}" }
+            # PR-open approval gate (B5). "true" → the worker commits + pushes the
+            # branch but defers opening the PR; the task parks at
+            # waiting_on_approval and the orchestrator opens the PR on human
+            # approval. "false" (default) → PR opens inline. Resolved per job by
+            # the dispatcher (project require_pr_approval ?? AGENT_REQUIRE_PR_APPROVAL).
+            - { name: REQUIRE_PR_APPROVAL, value: "${REQUIRE_PR_APPROVAL}" }
+            - { name: GIT_USER, value: "${GIT_USER}" }
+            # Bot token for the branch push + PR call, from the GitProvider
+            # token secret named by GIT_TOKEN_SECRET_NAME.
+            - name: GIT_TOKEN
+              valueFrom:
+                secretKeyRef: { name: "${GIT_TOKEN_SECRET_NAME}", key: token }
+            # --- deterministic checks (self-correction wrapper) ---
+            # claude profile runs these real commands (newline-separated argv);
+            # the stub profile ignores them and uses STUB_CHECK_FAIL_ROUNDS.
+            - { name: CHECK_COMMANDS, value: "${CHECK_COMMANDS}" }
+            # Acceptance gate: human-defined checks run AFTER CHECK_COMMANDS pass
+            # (claude profile only). Empty = no gate. ';'-separated like above.
+            - { name: ACCEPTANCE_COMMANDS, value: "${ACCEPTANCE_COMMANDS}" }
+            # --- verification gate (generic external-resource verify) ---
+            # JOB_MODE "verify" makes this a verification Job: the worker clones
+            # the branch and runs VERIFY_COMMAND ONLY (no agent, no PR), reporting
+            # verify_passed/verify_failed. "run" (default) is the normal agent run.
+            # VERIFY_COMMAND is an opaque ';'-separated command set; the project's
+            # extra_env (e.g. a provisioned resource endpoint) is appended by the
+            # dispatcher as additional env vars, not templated here.
+            - { name: JOB_MODE, value: "${JOB_MODE}" }
+            - { name: VERIFY_COMMAND, value: "${VERIFY_COMMAND}" }
+            # --- reviewer gate (kind=review) ---
+            # REVIEW_ROUND is the 1-based review attempt; the reviewer worker
+            # pins the checkout to the open PR head and writes a structured
+            # verdict. REVIEW_GIT_TOKEN is optional and falls back to GIT_TOKEN;
+            # production should inject an independent reviewer identity here.
+            - { name: REVIEW_ROUND, value: "${REVIEW_ROUND}" }
+            - { name: REVIEW_MIN_CONFIDENCE, value: "${REVIEW_MIN_CONFIDENCE}" }
+            - name: REVIEW_GIT_TOKEN
+              valueFrom:
+                secretKeyRef: { name: "${REVIEW_GIT_TOKEN_SECRET_NAME}", key: token, optional: true }
+            - { name: REVIEW_APP_ID, value: "${REVIEW_APP_ID}" }
+            - { name: REVIEW_APP_INSTALLATION_ID, value: "${REVIEW_APP_INSTALLATION_ID}" }
+            - { name: REVIEW_APP_PRIVATE_KEY_PATH, value: /creds/reviewer-app/private-key.pem }
+            # --- datastore ---
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: postgres-dsn, key: DATABASE_URL }
+            # --- substitution-seam selectors (internal/config) ---
+            - { name: RUNTIME_AUTH, value: "${RUNTIME_AUTH}" }
+            - { name: RUNTIME_ADAPTER, value: "${RUNTIME_ADAPTER}" }
+            - { name: WORKER_MAX_CONCURRENCY, value: "${WORKER_MAX_CONCURRENCY}" }
+            - { name: WORKER_RUN_AS_UID, value: "${WORKER_RUN_AS_UID}" }
+            - { name: BLOBSTORE_BACKEND, value: "${BLOBSTORE_BACKEND}" }
+            - { name: SECRETSTORE_BACKEND, value: "${SECRETSTORE_BACKEND}" }
+            - { name: GIT_PROVIDER, value: "${GIT_PROVIDER}" }
+            - { name: GIT_BASE_URL, value: "${GIT_BASE_URL}" }
+            - { name: GIT_CLONE_BASE_URL, value: "${GIT_CLONE_BASE_URL}" }
+            - { name: GIT_WEBHOOK_SECRET, value: "${GIT_WEBHOOK_SECRET}" }
+            - { name: GIT_TOKEN_SECRET_NAME, value: "${GIT_TOKEN_SECRET_NAME}" }
+            - { name: APPROVAL_CHANNEL, value: "${APPROVAL_CHANNEL}" }
+            - { name: LOG_SINK, value: "${LOG_SINK}" }
+            - { name: LOKI_URL, value: "${LOKI_URL}" }
+            - { name: METRICS_BACKEND, value: "${METRICS_BACKEND}" }
+            - { name: AWS_REGION, value: "${AWS_REGION}" }
+            - { name: S3_BUCKET, value: "${S3_BUCKET}" }
+            - { name: S3_ENDPOINT, value: "${S3_ENDPOINT}" }
+            # MinIO/S3 credentials for the BlobStore (AWS SDK default chain reads
+            # these before falling through to EC2 IMDS). Local mode: the MinIO
+            # root creds (minio-credentials, seeded by seed-secrets.sh). The EKS
+            # overlay swaps this for IRSA (no static keys).
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: { name: minio-credentials, key: rootUser }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: minio-credentials, key: rootPassword }
+            # --- stub adapter (RUNTIME_ADAPTER=stub) ---
+            # One-shot model (rev 21): no STUB_PHASE. The stub serves
+            # <STUB_FIXTURE_DIR>/run/<STUB_OUTCOME>.jsonl and swaps in the
+            # fix-round continuation (needs_fix -> fixed) when the worker
+            # passes --resume. See cmd/claude-stub.
+            - { name: STUB_OUTCOME, value: "${STUB_OUTCOME}" }
+            - { name: STUB_FIXTURE_DIR, value: "/etc/claude-stub/fixtures" }
+            # Fail the deterministic checks this many rounds, then pass —
+            # drives the ≤2-round self-correction loop in smoke (1 mirrors the
+            # needs_fix→fixed fixture pair). See internal/worker.FailThenPass.
+            - { name: STUB_CHECK_FAIL_ROUNDS, value: "${STUB_CHECK_FAIL_ROUNDS}" }
+            # --- runtime (host-mount fallback) ---
+            - { name: HOME, value: /home/runner }
+            # --- codex runtime (optional auth secret mounted below) ---
+            - { name: CODEX_AUTH_FILE, value: /creds/codex/auth.json }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            # Writable checkout dir: cmd/worker clones the task repo here at
+            # startup (WORKDIR=/workspace/repo is a subdir). The emptyDir is
+            # owned by the pod fsGroup so the non-root worker can write it. Kept
+            # in both auth modes — apikey rendering only strips the creds bits.
+            - { name: workspace, mountPath: /workspace }
+            - { name: creds, mountPath: /home/runner/.claude, subPath: claude }
+            - { name: codex-auth, mountPath: /creds/codex, readOnly: true }
+            - { name: reviewer-app, mountPath: /creds/reviewer-app, readOnly: true }
+      volumes:
+        - { name: workspace, emptyDir: {} }
+        - { name: host-claude, hostPath: { path: /host-claude, type: Directory } }
+        - { name: creds, emptyDir: {} }
+        - name: codex-auth
+          secret: { secretName: codex-auth, optional: true }
+        - name: reviewer-app
+          secret: { secretName: reviewer-app-private-key, optional: true }

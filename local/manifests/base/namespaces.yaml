@@ -1,0 +1,41 @@
+# Local-mode namespaces.
+#
+# Mirrors local-setup-plan.md §"Configuration files (file-by-file)":
+#   agent-platform       — shared platform services (Postgres, MinIO, Gitea, fake-Slack)
+#   agent-system         — orchestrator + dispatcher control plane
+#   agent-observability  — Loki, Fluent Bit, (full-profile) Prom/Grafana
+#   agent-workers-local  — Job pods spawned by dispatcher
+#
+# Why kustomize: we want one declarative apply that the bootstrap script can
+# re-run safely. `kubectl apply` is idempotent on Namespace objects.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-platform
+  labels:
+    app.kubernetes.io/part-of: software-factory
+    software-factory.local/tier: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-system
+  labels:
+    app.kubernetes.io/part-of: software-factory
+    software-factory.local/tier: control-plane
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-observability
+  labels:
+    app.kubernetes.io/part-of: software-factory
+    software-factory.local/tier: observability
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-workers-local
+  labels:
+    app.kubernetes.io/part-of: software-factory
+    software-factory.local/tier: workers

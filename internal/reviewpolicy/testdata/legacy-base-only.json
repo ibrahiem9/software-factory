@@ -1,0 +1,124 @@
+{
+  "policy": {
+    "revision": "policy-1",
+    "required_checks": [
+      {
+        "phase": "checks",
+        "name": "test"
+      },
+      {
+        "phase": "acceptance",
+        "name": "scenario"
+      },
+      {
+        "phase": "external",
+        "name": "browser"
+      }
+    ],
+    "minimum_confidence": 0.9,
+    "max_evidence_age_ns": 900000000000,
+    "max_correction_rounds": 2,
+    "max_review_rounds": 2
+  },
+  "packet": {
+    "target": {
+      "repository": "org/repo",
+      "run_id": "run-1",
+      "pull_request": 7,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "policy_revision": "policy-1",
+      "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+    },
+    "author_job_id": "author-job",
+    "risk": "low",
+    "correction_rounds": 0,
+    "review_rounds": 1,
+    "checks": [
+      {
+        "target": {
+          "repository": "org/repo",
+          "run_id": "run-1",
+          "pull_request": 7,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "policy_revision": "policy-1",
+          "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+        },
+        "observed_at": "2026-10-30T21:59:00Z",
+        "uri": "s3://evidence/report",
+        "phase": "checks",
+        "name": "test",
+        "status": "passed",
+        "exit_code": 0
+      },
+      {
+        "target": {
+          "repository": "org/repo",
+          "run_id": "run-1",
+          "pull_request": 7,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "policy_revision": "policy-1",
+          "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+        },
+        "observed_at": "2026-10-30T21:59:00Z",
+        "uri": "s3://evidence/report",
+        "phase": "acceptance",
+        "name": "scenario",
+        "status": "passed",
+        "exit_code": 0
+      },
+      {
+        "target": {
+          "repository": "org/repo",
+          "run_id": "run-1",
+          "pull_request": 7,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "policy_revision": "policy-1",
+          "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+        },
+        "observed_at": "2026-10-30T21:59:00Z",
+        "uri": "s3://evidence/report",
+        "phase": "external",
+        "name": "browser",
+        "status": "passed",
+        "exit_code": 0
+      }
+    ],
+    "review": {
+      "target": {
+        "repository": "org/repo",
+        "run_id": "run-1",
+        "pull_request": 7,
+        "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "policy_revision": "policy-1",
+        "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+      },
+      "observed_at": "2026-10-30T21:59:00Z",
+      "uri": "s3://evidence/report",
+      "job_id": "review-job",
+      "decision": "approve",
+      "confidence": 0.95,
+      "findings": []
+    }
+  },
+  "result": {
+    "target": {
+      "repository": "org/repo",
+      "run_id": "run-1",
+      "pull_request": 7,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "base_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "policy_revision": "policy-1",
+      "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9"
+    },
+    "evaluated_at": "2026-10-30T22:00:00Z",
+    "packet_sha256": "4c9f087f9e32c90df0a956f9bb3a6f3b7d7b6dccd904b7da9432c9c1ba99a025",
+    "policy_sha256": "ab7785e569141883c8eabfbf7f0b983b33f0177c167c20cc7e67c40cfa76c0f9",
+    "decision": "evidence_passed",
+    "reasons": []
+  }
+}

@@ -1,0 +1,24 @@
+# air config for the dispatcher dev container (objective A19). Same shape as
+# orchestrator.air.toml, scoped to the dispatcher entrypoint. The dispatcher
+# embeds prompts/, so that dir is watched too. Baked into
+# cmd/dispatcher/Dockerfile.dev as /src/.air.toml.
+root = "/src"
+tmp_dir = "tmp"
+
+[build]
+  cmd = "CGO_ENABLED=0 go build -o ./tmp/dispatcher ./cmd/dispatcher"
+  bin = "./tmp/dispatcher"
+  include_ext = ["go", "md"]
+  include_dir = ["cmd/dispatcher", "internal", "prompts"]
+  exclude_dir = ["tmp"]
+  exclude_regex = ["_test\\.go"]
+  delay = 200
+  stop_on_error = true
+  kill_delay = "500ms"
+  send_interrupt = true
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true
