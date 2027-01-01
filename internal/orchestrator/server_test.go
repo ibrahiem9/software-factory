@@ -60,6 +60,23 @@ func TestIngest_LabelGate(t *testing.T) {
 	}
 }
 
+func TestIngest_AllOpenIssuesTriggerAllowsUnlabeledIssue(t *testing.T) {
+	in, fs, proj := newIngestor(t)
+	proj.TriggerLabel = orch.AllOpenIssuesTriggerLabel
+	fs.projects[proj.RepoFullName] = proj
+
+	res, err := in.Ingest(context.Background(), proj.RepoFullName, orch.IssueRef{
+		Number: 11,
+		Title:  "Issue without labels",
+	}, false)
+	if err != nil {
+		t.Fatalf("ingest: %v", err)
+	}
+	if !res.Created || fs.jobs != 1 {
+		t.Errorf("ingest = %+v, jobs = %d, want created", res, fs.jobs)
+	}
+}
+
 func TestIngest_IdempotentAndForce(t *testing.T) {
 	in, fs, _ := newIngestor(t)
 	ctx := context.Background()

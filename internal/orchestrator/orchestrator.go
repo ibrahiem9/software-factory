@@ -22,6 +22,11 @@ import (
 // (projects.trigger_label, master-plan §"Task ingestion").
 const DefaultTriggerLabel = "agent-go"
 
+// AllOpenIssuesTriggerLabel opts a project into polling every open issue,
+// including issues without labels. Every other value remains an exact label
+// filter.
+const AllOpenIssuesTriggerLabel = "*"
+
 // fixLabels are the issue labels that make a branch a fix/ rather than a feat/
 // (master-plan §"Branch naming").
 var fixLabels = map[string]bool{
@@ -66,6 +71,13 @@ func (i IssueRef) hasLabel(label string) bool {
 		}
 	}
 	return false
+}
+
+// allowsTrigger reports whether an issue passes a project's trigger gate. The
+// "*" sentinel explicitly accepts every issue; all other values retain exact
+// label matching (including the default trigger label).
+func (i IssueRef) allowsTrigger(triggerLabel string) bool {
+	return triggerLabel == AllOpenIssuesTriggerLabel || i.hasLabel(triggerLabel)
 }
 
 // hasAnyFixLabel reports whether the issue carries a bug/fix/defect/regression

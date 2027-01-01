@@ -42,7 +42,7 @@ func (in *Ingestor) Ingest(ctx context.Context, repoFullName string, issue Issue
 	if err != nil {
 		return IngestResult{}, err
 	}
-	if !force && !issue.hasLabel(proj.TriggerLabel) {
+	if !force && !issue.allowsTrigger(proj.TriggerLabel) {
 		// Not agent work — auditable no-op (master-plan §"Why label-gated").
 		return IngestResult{Created: false}, nil
 	}
