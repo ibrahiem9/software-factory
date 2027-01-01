@@ -71,6 +71,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	artifactKey, err := runArtifactKey(taskID, os.Getenv("POD_NAMESPACE"))
+	if err != nil {
+		return err
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return errors.New("DATABASE_URL is required")
@@ -201,7 +205,7 @@ func run() error {
 			GateBeforePR:   os.Getenv("VERIFY_COMMAND") != "" || parseBoolDefault("REQUIRE_PR_APPROVAL", false),
 			VerifyBeforePR: os.Getenv("VERIFY_COMMAND") != "",
 			Artifact:       runArtifact(taskID, branch, cfg),
-			ArtifactKey:    blobstore.PrefixArtifacts + taskID.String() + "/run.json",
+			ArtifactKey:    artifactKey,
 		},
 	}
 
