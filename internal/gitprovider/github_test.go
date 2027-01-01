@@ -183,6 +183,68 @@ func TestGitHub_ListOpenIssuesByLabel(t *testing.T) {
 	}
 }
 
+// ListAllOpenIssues must omit the label filter, paginate like the existing
+// issue lookup, carry labels through, and drop pull requests returned by the
+// issues endpoint.
+func TestGitHub_ListAllOpenIssuesPaginatesAndSkipsPRs(t *testing.T) {
+	var pages []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/repos/acme/widgets/issues" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("state") != "open" || q.Get("per_page") != "100" {
+			t.Errorf("query = %q, want state=open & per_page=100", r.URL.RawQuery)
+		}
+		if q.Has("labels") {
+			t.Errorf("query = %q, all-open listing must not send a labels filter", r.URL.RawQuery)
+		}
+		page := q.Get("page")
+		pages = append(pages, page)
+		w.WriteHeader(http.StatusOK)
+		if page == "1" {
+			items := make([]map[string]any, 100)
+			items[0] = map[string]any{"number": 2, "title": "Unlabeled", "body": "spine"}
+			items[1] = map[string]any{
+				"number": 9, "title": "a PR", "body": "x",
+				"pull_request": map[string]any{"url": "https://api.github.com/repos/acme/widgets/pulls/9"},
+			}
+			for i := 2; i < len(items); i++ {
+				items[i] = map[string]any{"number": i + 10, "title": "filler", "body": "b"}
+			}
+			_ = json.NewEncoder(w).Encode(items)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"number": 200, "title": "Second page", "body": "more", "labels": []map[string]string{{"name": "bug"}}},
+		})
+	}))
+	defer srv.Close()
+
+	c := gitprovider.NewGitHub(srv.URL, "tok", srv.Client())
+	issues, err := c.ListAllOpenIssues(context.Background(), "acme", "widgets")
+	if err != nil {
+		t.Fatalf("ListAllOpenIssues: %v", err)
+	}
+	if len(issues) != 100 {
+		t.Fatalf("got %d issues, want 100 (PR #9 filtered out, both pages included)", len(issues))
+	}
+	if issues[0].Number != 2 || len(issues[0].Labels) != 0 {
+		t.Errorf("first issue = %+v, want unlabeled issue #2", issues[0])
+	}
+	if issues[len(issues)-1].Number != 200 || len(issues[len(issues)-1].Labels) != 1 || issues[len(issues)-1].Labels[0] != "bug" {
+		t.Errorf("last issue = %+v, want page-2 issue #200 with bug label", issues[len(issues)-1])
+	}
+	for _, iss := range issues {
+		if iss.Number == 9 {
+			t.Fatal("pull request #9 was returned as an issue")
+		}
+	}
+	if len(pages) != 2 || pages[0] != "1" || pages[1] != "2" {
+		t.Errorf("pages requested = %v, want [1 2]", pages)
+	}
+}
+
 // NewGitHub defaults the base URL to the public API host when given an empty string.
 func TestGitHub_DefaultBaseURL(t *testing.T) {
 	c := gitprovider.NewGitHub("", "tok", nil)

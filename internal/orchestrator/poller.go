@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -12,7 +13,8 @@ import (
 // Poller is the polling-ingestion path (B8b): the local-mode alternative to the
 // webhook receiver for a real GitHub repo with no public ingress on the box. On
 // each tick it sweeps every onboarded project, lists that repo's open issues
-// carrying the project's trigger label, and ingests each through the same
+// carrying the project's trigger label (or all open issues when the project
+// explicitly sets trigger_label="*"), and ingests each through the same
 // Ingestor the webhook uses.
 //
 // It needs no last-seen cursor: CreateTask is idempotent (an already-ingested
@@ -48,7 +50,7 @@ func (p *Poller) PollOnce(ctx context.Context) (int, error) {
 		if err := checkSafety(ctx); err != nil {
 			return created, err
 		}
-		issues, err := p.Lister.ListOpenIssuesByLabel(ctx, proj.Owner(), proj.Name(), proj.TriggerLabel)
+		issues, err := p.listIssues(ctx, proj)
 		if err != nil {
 			p.Log.Warn("poll list issues failed", "repo", proj.RepoFullName, "err", err)
 			continue
@@ -76,6 +78,17 @@ func (p *Poller) PollOnce(ctx context.Context) (int, error) {
 	}
 	p.Metrics.PollPass()
 	return created, nil
+}
+
+func (p *Poller) listIssues(ctx context.Context, proj Project) ([]gitprovider.Issue, error) {
+	if proj.TriggerLabel != AllOpenIssuesTriggerLabel {
+		return p.Lister.ListOpenIssuesByLabel(ctx, proj.Owner(), proj.Name(), proj.TriggerLabel)
+	}
+	all, ok := p.Lister.(gitprovider.AllOpenIssuesLister)
+	if !ok {
+		return nil, fmt.Errorf("gitprovider: all-open-issues polling is not supported by %T", p.Lister)
+	}
+	return all.ListAllOpenIssues(ctx, proj.Owner(), proj.Name())
 }
 
 // Run polls every interval until ctx is cancelled.

@@ -19,3 +19,24 @@ namespace values fail the worker rather than producing an unsafe key.
 - Dependent slices merge sequentially. Place separate `Closes #N` lines in a PR when multiple issues are intended to close.
 - The worker harness can commit agent changes after a run. A repository-specific acceptance command should exercise real behavior, not only self-authored unit tests.
 - For a new local repo, seed the project row and toolchain, configure the Git provider and trigger label, and verify the issue poll or Gitea webhook path before running a full task. Keep credentials in Kubernetes secrets, not issue text.
+
+## Issue polling and trigger labels
+
+With `GIT_POLL_INTERVAL` enabled, the orchestrator polls open GitHub issues for
+each project. By default, `projects.trigger_label` (default `agent-go`) is an
+exact label allowlist: only open issues carrying that label are listed and
+ingested.
+
+To explicitly opt a project into polling **all open issues**, including issues
+created without a label, set its trigger label to the `*` sentinel:
+
+```sql
+UPDATE projects SET trigger_label = '*' WHERE repo_full_name = 'owner/repo';
+```
+
+All other trigger-label values retain the existing label filter. The `*` mode
+still excludes pull requests (GitHub's issues API returns both) and does not
+bypass approval, merge, budget, safety, or credential boundaries. It is
+supported by the GitHub polling lister; providers without the optional
+all-open-issues capability (currently Gitea) log a warning and skip that
+project rather than treating `*` as a literal label.

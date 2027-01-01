@@ -62,3 +62,14 @@ type IssueLister interface {
 	// genuine issues are agent work. Each returned Issue carries its Labels.
 	ListOpenIssuesByLabel(ctx context.Context, owner, repo, label string) ([]Issue, error)
 }
+
+// AllOpenIssuesLister is an optional extension of IssueLister for providers
+// that can enumerate every open issue without a label. The orchestrator uses
+// this only for projects that explicitly opt in with trigger_label="*".
+// Keeping it separate avoids forcing label-only providers such as Gitea to
+// implement the mode.
+type AllOpenIssuesLister interface {
+	// ListAllOpenIssues returns the repo's OPEN issues regardless of labels.
+	// Pull requests are excluded; each returned Issue carries its Labels.
+	ListAllOpenIssues(ctx context.Context, owner, repo string) ([]Issue, error)
+}

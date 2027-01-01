@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,9 +29,10 @@ type GitHubClient struct {
 }
 
 var (
-	_ Provider    = (*GitHubClient)(nil)
-	_ IssueReader = (*GitHubClient)(nil)
-	_ IssueLister = (*GitHubClient)(nil)
+	_ Provider            = (*GitHubClient)(nil)
+	_ IssueReader         = (*GitHubClient)(nil)
+	_ IssueLister         = (*GitHubClient)(nil)
+	_ AllOpenIssuesLister = (*GitHubClient)(nil)
 )
 
 // DefaultGitHubAPIBaseURL is used when NewGitHub is given an empty baseURL.
@@ -105,30 +107,49 @@ func (g *GitHubClient) ListOpenIssuesByLabel(ctx context.Context, owner, repo, l
 	q := url.Values{}
 	q.Set("state", "open")
 	q.Set("labels", label)
-	q.Set("per_page", "100")
-	path := fmt.Sprintf("/repos/%s/%s/issues?%s", owner, repo, q.Encode())
-	resp, raw, err := g.do(ctx, http.MethodGet, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("gitprovider: list issues %s: HTTP %d: %s",
-			path, resp.StatusCode, strings.TrimSpace(string(raw)))
-	}
-	var items []githubIssue
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("gitprovider: decode issue list: %w", err)
-	}
-	out := make([]Issue, 0, len(items))
-	for _, it := range items {
-		if it.PullRequest != nil {
-			continue // a PR, not an issue
+	return g.listOpenIssues(ctx, owner, repo, q)
+}
+
+// ListAllOpenIssues returns every open issue in the repo regardless of labels.
+// GitHub's /issues endpoint mixes in pull requests (a PR is an issue); those are
+// filtered out via the pull_request marker. Implements AllOpenIssuesLister.
+func (g *GitHubClient) ListAllOpenIssues(ctx context.Context, owner, repo string) ([]Issue, error) {
+	q := url.Values{}
+	q.Set("state", "open")
+	return g.listOpenIssues(ctx, owner, repo, q)
+}
+
+func (g *GitHubClient) listOpenIssues(ctx context.Context, owner, repo string, q url.Values) ([]Issue, error) {
+	out := make([]Issue, 0)
+	for page := 1; ; page++ {
+		q.Set("per_page", "100")
+		q.Set("page", strconv.Itoa(page))
+		path := fmt.Sprintf("/repos/%s/%s/issues?%s", owner, repo, q.Encode())
+		resp, raw, err := g.do(ctx, http.MethodGet, path, nil)
+		if err != nil {
+			return nil, err
 		}
-		labels := make([]string, 0, len(it.Labels))
-		for _, l := range it.Labels {
-			labels = append(labels, l.Name)
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("gitprovider: list issues %s: HTTP %d: %s",
+				path, resp.StatusCode, strings.TrimSpace(string(raw)))
 		}
-		out = append(out, Issue{Number: it.Number, Title: it.Title, Body: it.Body, Labels: labels})
+		var items []githubIssue
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, fmt.Errorf("gitprovider: decode issue list: %w", err)
+		}
+		for _, it := range items {
+			if it.PullRequest != nil {
+				continue // a PR, not an issue
+			}
+			labels := make([]string, 0, len(it.Labels))
+			for _, l := range it.Labels {
+				labels = append(labels, l.Name)
+			}
+			out = append(out, Issue{Number: it.Number, Title: it.Title, Body: it.Body, Labels: labels})
+		}
+		if len(items) < 100 && !strings.Contains(resp.Header.Get("Link"), `rel="next"`) {
+			break
+		}
 	}
 	return out, nil
 }
