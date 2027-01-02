@@ -185,14 +185,15 @@ if [[ -n "${TASK_ID}" ]]; then
   else record "session_usage_rows" fail "no session_usage rows for task"; fi
 else record "session_usage_rows" fail "no task"; fi
 
-# 5. MinIO has the run artifact(s) for the task (artifacts/<task_id>/). The raw
-#    transcript-to-S3 dump is Phase B (B0.1); Phase A writes the run summary.
+# 5. MinIO has the run artifact(s) for the task
+#    (artifacts/<namespace>/<task_id>/). The raw transcript-to-S3 dump is
+#    Phase B (B0.1); Phase A writes the run summary.
 if [[ -n "${TASK_ID}" ]]; then
   ART="$(kubectl -n "${NS}" run full-mc-$$ --rm -i --restart=Never --image="${MC_IMAGE}" \
     --env="MINIO_ROOT_USER=${MINIO_ROOT_USER}" --env="MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}" \
-    --command -- sh -c "mc alias set t http://minio.${NS}.svc.cluster.local:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD >/dev/null 2>&1 && mc ls -r t/${BUCKET}/artifacts/${TASK_ID}/ 2>/dev/null" 2>/dev/null || true)"
-  if [[ -n "${ART}" ]]; then record "artifact_in_minio" pass "artifacts/${TASK_ID}/ present"
-  else record "artifact_in_minio" fail "no object under artifacts/${TASK_ID}/"; fi
+    --command -- sh -c "mc alias set t http://minio.${NS}.svc.cluster.local:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD >/dev/null 2>&1 && mc ls -r t/${BUCKET}/artifacts/${NS}/${TASK_ID}/ 2>/dev/null" 2>/dev/null || true)"
+  if [[ -n "${ART}" ]]; then record "artifact_in_minio" pass "artifacts/${NS}/${TASK_ID}/ present"
+  else record "artifact_in_minio" fail "no object under artifacts/${NS}/${TASK_ID}/"; fi
 else record "artifact_in_minio" fail "no task"; fi
 
 # 6. Grafana loads. /api/health is unauthenticated and reports the DB status.

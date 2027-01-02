@@ -22,4 +22,5 @@
 - Normalize a fresh copy of a plan before sorting nested slices. Check that canonicalization preserves the caller's input.
 - Collect Pod status, events, logs and volume state after a rollout timeout. A timeout alone cannot distinguish an image pull failure from a readiness problem.
 - Configure artifact upload to include required hidden result files and fail when they are missing.
+- When a BlobStore key layout changes, update every smoke/full MinIO assertion in the same change; a hardcoded legacy prefix silently stops covering the new layout.
 - Run build-tagged migration reversibility tests on a disposable database. Check the environment needed for each integration suite.
