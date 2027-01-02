@@ -74,7 +74,7 @@ func (g *GitHubClient) ReadPRSnapshot(ctx context.Context, repository string, nu
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	client := *g.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := safeDo(&client, req)
+	resp, err := g.safeDoRetry(&client, req)
 	if err != nil {
 		return PRSnapshot{}, fmt.Errorf("read PR snapshot: %w", err)
 	}
@@ -187,7 +187,7 @@ func (g *GitHubClient) FindOpenPR(ctx context.Context, repository, headBranch, b
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	client := *g.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := safeDo(&client, req)
+	resp, err := g.safeDoRetry(&client, req)
 	if err != nil {
 		return PRSnapshot{}, fmt.Errorf("find open PR: %w", err)
 	}
@@ -249,7 +249,7 @@ func (g *GitHubClient) ReadAuthenticatedUser(ctx context.Context) (Authenticated
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	client := *g.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := safeDo(&client, req)
+	resp, err := g.safeDoRetry(&client, req)
 	if err != nil {
 		return AuthenticatedUser{}, fmt.Errorf("read authenticated user: %w", err)
 	}
