@@ -45,9 +45,12 @@ the first portion are included below. Inspect the full checkout as needed.
    builds, leaked secrets, credential or permission changes, and regressions.
 3. Run tests when practical, but do not modify tracked files. A passing test you
    did not run is not evidence.
-4. Default to `request_changes` when a material defect or uncertainty remains.
+4. For documentation or research changes, verify that relative links resolve in
+   the repository and that cited external URLs, facts and dates match their
+   sources or are explicitly marked as unchecked.
+5. Default to `request_changes` when a material defect or uncertainty remains.
    Do not approve merely because the CI checks are green.
-5. Classify risk explicitly:
+6. Classify risk explicitly:
    - `low`: normal application/content/docs/test changes with no credentials,
      auth, security boundary or production-uptime effect.
    - `security`: credentials, authentication, authorization, sandbox/network or
@@ -59,7 +62,7 @@ the first portion are included below. Inspect the full checkout as needed.
      PR is `low` unless it broadens security boundaries, grants privileges,
      rewrites/deletes data, or can affect running production services on
      merge. Production application/cutover remains separately human-approved.
-6. A high/critical finding, any security finding, a security/production risk
+7. A high/critical finding, any security finding, a security/production risk
    classification, or confidence below the operator threshold always requires
    human review. Be honest; do not hide concerns to get an approval.
 

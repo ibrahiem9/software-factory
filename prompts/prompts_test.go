@@ -41,3 +41,28 @@ func TestRenderFixEmbedsCheckOutput(t *testing.T) {
 		t.Errorf("fix prompt missing the check output, got:\n%s", out)
 	}
 }
+
+func TestRenderReviewRequiresDocumentationVerification(t *testing.T) {
+	out := RenderReview(ReviewData{
+		RepoFullName: "agent-org/demo-repo",
+		IssueNumber:  7,
+		IssueTitle:   "Document the data source",
+		PullRequest:  8,
+		Branch:       "agent/issue-7",
+		BaseBranch:   "main",
+		HeadSHA:      "abc123",
+		BaseSHA:      "def456",
+		VerdictPath:  "/tmp/verdict.json",
+		ReviewRound:  1,
+	})
+	for _, want := range []string{
+		"agent-org/demo-repo",
+		"/tmp/verdict.json",
+		"relative links resolve in",
+		"cited external URLs, facts and dates match their",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("review prompt missing %q\n---\n%s", want, out)
+		}
+	}
+}
