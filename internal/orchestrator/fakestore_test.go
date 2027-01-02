@@ -63,6 +63,9 @@ type fakeStore struct {
 	reviewFixEnqueued []uuid.UUID
 	reviews           map[string]orch.TaskReview // taskID|jobID -> review
 	merged            map[uuid.UUID]string
+
+	// Kubernetes Job observation
+	observedJobIDs []uuid.UUID
 }
 
 type fakeTask struct {
@@ -170,6 +173,13 @@ func (f *fakeStore) CompleteTask(_ context.Context, taskID uuid.UUID, status str
 	defer f.mu.Unlock()
 	f.completed[taskID] = status
 	return nil
+}
+
+func (f *fakeStore) MarkJobFailed(_ context.Context, jobID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.observedJobIDs = append(f.observedJobIDs, jobID)
+	return true, nil
 }
 
 func (f *fakeStore) ReopenTask(_ context.Context, taskID uuid.UUID) (uuid.UUID, bool, error) {

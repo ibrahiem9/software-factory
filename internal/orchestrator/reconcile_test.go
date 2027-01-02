@@ -3,6 +3,7 @@ package orchestrator_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,20 @@ import (
 	orch "github.com/ibrahiem9/software-factory/internal/orchestrator"
 	"github.com/ibrahiem9/software-factory/internal/worker"
 )
+
+type fakeJobObserver struct {
+	states map[uuid.UUID]orch.ObservedJobState
+	err    error
+	calls  []uuid.UUID
+}
+
+func (f *fakeJobObserver) Observe(_ context.Context, _ string, jobID uuid.UUID) (orch.ObservedJobState, error) {
+	f.calls = append(f.calls, jobID)
+	if f.err != nil {
+		return orch.ObservedJobActive, f.err
+	}
+	return f.states[jobID], nil
+}
 
 // captureNotifier records every approvalchannel.Message posted, for the
 // reconcile-notification test.
@@ -131,6 +146,57 @@ func TestReconcileOnce_NotifiesOnTerminalTransitions(t *testing.T) {
 	}
 	if _, ok := byTask[queuedT.String()]; ok {
 		t.Error("in_progress promotion should not notify")
+	}
+}
+
+func TestReconcileOnce_ObservesFailedWorkerJob(t *testing.T) {
+	fs := newFakeStore()
+	taskID := uuid.New()
+	jobID := uuid.New()
+	fs.rows = []orch.ReconcileRow{{
+		TaskID: taskID, TaskStatus: "in_progress", JobID: jobID,
+		JobStatus: "running", ResultCode: "", Attempt: 2, Namespace: "factory-test",
+	}}
+	observer := &fakeJobObserver{states: map[uuid.UUID]orch.ObservedJobState{
+		jobID: orch.ObservedJobFailed,
+	}}
+	rc := &orch.Reconciler{Store: fs, Log: discardLogger(), JobObserver: observer}
+	n, err := rc.ReconcileOnce(context.Background())
+	if err != nil {
+		t.Fatalf("ReconcileOnce: %v", err)
+	}
+	if len(observer.calls) != 1 || observer.calls[0] != jobID {
+		t.Fatalf("observer calls = %v, want [%s]", observer.calls, jobID)
+	}
+	if len(fs.observedJobIDs) != 1 || fs.observedJobIDs[0] != jobID {
+		t.Fatalf("MarkJobFailed calls = %v, want [%s]", fs.observedJobIDs, jobID)
+	}
+	if got := fs.completed[taskID]; got != "blocked" {
+		t.Errorf("task status = %q, want blocked after observed infra_error on final attempt", got)
+	}
+	if n != 1 {
+		t.Errorf("transitions = %d, want 1", n)
+	}
+}
+
+func TestReconcileOnce_JobObserverErrorLeavesJobRunning(t *testing.T) {
+	fs := newFakeStore()
+	taskID := uuid.New()
+	jobID := uuid.New()
+	fs.rows = []orch.ReconcileRow{{
+		TaskID: taskID, TaskStatus: "in_progress", JobID: jobID,
+		JobStatus: "running", ResultCode: "", Attempt: 1, Namespace: "factory-test",
+	}}
+	observer := &fakeJobObserver{err: errors.New("forbidden")}
+	rc := &orch.Reconciler{Store: fs, Log: discardLogger(), JobObserver: observer}
+	if _, err := rc.ReconcileOnce(context.Background()); err != nil {
+		t.Fatalf("ReconcileOnce: %v", err)
+	}
+	if len(fs.observedJobIDs) != 0 {
+		t.Fatalf("MarkJobFailed calls = %v, want none on observer error", fs.observedJobIDs)
+	}
+	if _, ok := fs.completed[taskID]; ok {
+		t.Fatalf("observer error should not complete task, got %q", fs.completed[taskID])
 	}
 }
 

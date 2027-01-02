@@ -183,6 +183,7 @@ func run() error {
 		GlobalTaskBudgetUSD:     taskBudget,
 		Provider:                prProvider,
 		GlobalRequirePRApproval: globalRequirePRApproval,
+		JobObserver:             &orchestrator.KubernetesJobObserver{Client: kubeClient},
 	}
 	if taskBudget > 0 {
 		log.Info("per-task cost cap enabled", "global_cap_usd", taskBudget)
