@@ -64,8 +64,14 @@ func TestLiveReviewBypassProviderHTTP(t *testing.T) {
 			})
 			s.Provider = reviewProtectionReaderFunc{snapshotFunc: snapshot, read: gitprovider.NewGitHub(provider.URL, "read-secret", nil).ReadReviewProtection}
 			w := baseHTTP(s, run, id, "GET", "/live", nil)
-			if calls != 1 {
-				t.Fatalf("provider reads: %d", calls)
+			wantCalls := 1
+			if mode == "outage" {
+				// A 503 is transient, so the idempotent-read retry policy
+				// re-attempts until its attempt budget is exhausted.
+				wantCalls = gitprovider.DefaultGitHubRetryAttempts
+			}
+			if calls != wantCalls {
+				t.Fatalf("provider reads: %d, want %d", calls, wantCalls)
 			}
 			if strings.Contains(w.Body.String(), "private-actor") || strings.Contains(w.Body.String(), "read-secret") {
 				t.Fatalf("private provider data leaked: %s", w.Body)

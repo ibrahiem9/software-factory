@@ -52,7 +52,7 @@ func (g *GitHubClient) ReadBranchProtection(ctx context.Context, repository, ref
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	client := *g.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := safeDo(&client, req)
+	resp, err := g.safeDoRetry(&client, req)
 	if err != nil {
 		return BranchProtection{}, fmt.Errorf("read branch protection: %w", err)
 	}

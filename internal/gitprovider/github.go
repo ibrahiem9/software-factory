@@ -26,6 +26,12 @@ type GitHubClient struct {
 	baseURL string // API root; defaults to https://api.github.com
 	token   string
 	http    *http.Client
+
+	// Bounded retry policy for idempotent reads; zero values select the
+	// defaults in github_retry.go. Tests override these to stay deterministic.
+	retryMaxAttempts int
+	retryBaseDelay   time.Duration
+	sleep            func(context.Context, time.Duration) error
 }
 
 var (
@@ -239,6 +245,9 @@ func (g *GitHubClient) do(ctx context.Context, method, path string, body []byte)
 	httpReq.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	if body != nil {
 		httpReq.Header.Set("Content-Type", "application/json")
+	}
+	if idempotentRead(method) {
+		return g.doReadWithRetry(httpReq)
 	}
 	resp, err := safeDo(g.http, httpReq)
 	if err != nil {

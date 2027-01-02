@@ -44,7 +44,7 @@ func (g *GitHubClient) ReadGitCommit(ctx context.Context, repository, sha string
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	client := *g.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := safeDo(&client, req)
+	resp, err := g.safeDoRetry(&client, req)
 	if err != nil {
 		return GitCommit{}, fmt.Errorf("read Git commit: %w", err)
 	}
