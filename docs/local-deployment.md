@@ -40,3 +40,11 @@ bypass approval, merge, budget, safety, or credential boundaries. It is
 supported by the GitHub polling lister; providers without the optional
 all-open-issues capability (currently Gitea) log a warning and skip that
 project rather than treating `*` as a literal label.
+
+The `*` sentinel applies to issue polling only. Webhook ingestion
+(`POST /git/webhook`) stays label-event-driven: non-label issue actions such
+as `opened` or `edited` are acknowledged and ignored (`!evt.LabelAction`), and
+ingestion is attempted only for GitHub `labeled` or Gitea `label_updated`
+events. A webhook-based project using `trigger_label = '*'` therefore still
+needs a trigger-label event or a manual `POST /tasks` call to pick up an
+unlabeled issue.
