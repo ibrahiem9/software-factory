@@ -24,7 +24,9 @@ import (
 // create, review submission or merge is never retried: the server may have
 // applied it before the connection failed.
 const (
-	defaultGitHubRetryAttempts = 3
+	// DefaultGitHubRetryAttempts bounds how many times an idempotent GitHub
+	// read is attempted before a transient failure is returned to the caller.
+	DefaultGitHubRetryAttempts = 3
 	defaultGitHubRetryBase     = 250 * time.Millisecond
 	defaultGitHubRetryMax      = 5 * time.Second
 	// maxRetryServerDelay bounds how long a server hint (Retry-After or
@@ -46,7 +48,7 @@ func (g *GitHubClient) retryAttempts() int {
 	if g.retryMaxAttempts > 0 {
 		return g.retryMaxAttempts
 	}
-	return defaultGitHubRetryAttempts
+	return DefaultGitHubRetryAttempts
 }
 
 func (g *GitHubClient) retryBase() time.Duration {
