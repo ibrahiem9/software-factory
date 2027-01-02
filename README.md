@@ -19,6 +19,7 @@ Operators can [stop and recover the fleet](docs/fleet-safety.md). Provider crede
 | [Permissions](docs/agent-permissions.md) | Capability profiles, approval boundaries, production infrastructure |
 | [Verification](docs/verification-review.md) | Evidence, autonomous merge, previews, taste review |
 | [Evidence preflight](docs/review-policy.md) | F5 preflight, operator-attested archive, trust boundary and remaining runtime gates |
+| [External review feedback](docs/external-review-feedback.md) | Accepting rejection findings from a supervisor outside the review gate |
 | [Knowledge](docs/knowledge-skills.md) | Project memory and skill promotion |
 | [Model routing](docs/model-routing.md) | Task tiers and pluggable shadow routing |
 | [Local deployment](docs/local-deployment.md) | Current runnable harness and MVP deployment path |

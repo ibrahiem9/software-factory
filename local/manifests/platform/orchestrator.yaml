@@ -75,6 +75,9 @@ spec:
             - name: FACTORY_INTAKE_TOKEN
               valueFrom:
                 secretKeyRef: { name: factory-intake-token, key: token, optional: true }
+            - name: FACTORY_REVIEW_FEEDBACK_TOKEN
+              valueFrom:
+                secretKeyRef: { name: factory-review-feedback-token, key: token, optional: true }
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef: { name: minio-credentials, key: rootUser, optional: true }
