@@ -93,6 +93,7 @@ type ReconcileRow struct {
 	JobStatus  string
 	ResultCode string // "" when the job hasn't written a terminal result_code
 	Attempt    int
+	Namespace  string // Kubernetes namespace that owns the worker Job
 	// VerifyGated is the project's verify_gated flag (H2): true → a human must
 	// provision the resource + click Verify (Tier 1); NULL/false → the reconciler
 	// auto-enqueues the verify Job (Tier 2). NULL when the project has no gate.
@@ -171,6 +172,11 @@ type Store interface {
 	// "cancel" can't clobber a task that already finished (the reconciler only
 	// ever calls this on non-terminal tasks, so the guard is invisible to it).
 	CompleteTask(ctx context.Context, taskID uuid.UUID, status string) error
+
+	// MarkJobFailed records a Kubernetes-observed terminal failure for a job
+	// that never wrote its own result_code. The update is guarded by the live
+	// fleet epoch and leaves unresolved dispatch intents untouched.
+	MarkJobFailed(ctx context.Context, jobID uuid.UUID) (bool, error)
 
 	// ReopenTask re-queues a terminal task and enqueues a fresh job (reusing the
 	// task's stored branch and the latest job's runtime_type) — the "Resume
@@ -386,6 +392,7 @@ func (p *PGStore) Reconcilable(ctx context.Context, limit int) ([]ReconcileRow, 
 	rows, err := p.db.QueryContext(ctx,
 		`SELECT DISTINCT ON (t.id)
 		        t.id, t.status, j.id, j.status, COALESCE(j.result_code, ''), j.attempt,
+		        pr.namespace,
 		        pr.verify_gated, pr.require_pr_approval,
 		        COALESCE(pr.review_enabled, false), COALESCE(pr.auto_merge, false),
 		        COALESCE(pr.min_review_confidence, 0.8), COALESCE(pr.required_checks, ''),
@@ -405,6 +412,7 @@ func (p *PGStore) Reconcilable(ctx context.Context, limit int) ([]ReconcileRow, 
 	for rows.Next() {
 		var r ReconcileRow
 		if err := rows.Scan(&r.TaskID, &r.TaskStatus, &r.JobID, &r.JobStatus, &r.ResultCode, &r.Attempt,
+			&r.Namespace,
 			&r.VerifyGated, &r.RequirePRApproval,
 			&r.ReviewEnabled, &r.AutoMerge, &r.MinReviewConfidence, &r.RequiredChecks,
 			&r.AllowUnprotectedMerge, &r.ReviewRounds, &r.CorrectionRounds); err != nil {
@@ -444,6 +452,24 @@ func (p *PGStore) CompleteTask(ctx context.Context, taskID uuid.UUID, status str
 		return fmt.Errorf("orchestrator: complete task: %w", err)
 	}
 	return nil
+}
+
+func (p *PGStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID) (bool, error) {
+	result, err := p.db.ExecContext(ctx,
+		`UPDATE jobs SET status = 'failed', result_code = 'infra_error', completed_at = now()
+		  WHERE id = $1 AND status IN ('leased', 'running') AND result_code IS NULL
+		    AND NOT EXISTS (SELECT 1 FROM fleet_dispatch_intents intent
+		                     WHERE intent.job_id = jobs.id AND intent.resolved_at IS NULL)
+		    AND safety_epoch = (SELECT epoch FROM fleet_safety WHERE singleton=true AND NOT stopped)`,
+		jobID)
+	if err != nil {
+		return false, fmt.Errorf("orchestrator: mark job failed: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("orchestrator: mark job failed: %w", err)
+	}
+	return n > 0, nil
 }
 
 // resumableStatuses are the task states "Resume anyway" may re-open. A task

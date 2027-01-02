@@ -743,6 +743,66 @@ func TestPGStore_VerifyGate(t *testing.T) {
 	}
 }
 
+func TestPGStore_MarkJobFailed(t *testing.T) {
+	dsn := os.Getenv("PGTEST_DSN")
+	if dsn == "" {
+		t.Skip("PGTEST_DSN not set; skipping integration test")
+	}
+	ctx := context.Background()
+	db := setupSchema(t, dsn)
+	store := orch.NewPGStore(db)
+	proj := seedProject(t, db)
+	issue := orch.IssueRef{Number: 202, Title: "Observe a failed worker"}
+	res, err := store.CreateTask(ctx, proj, issue, orch.BranchName(issue), "codex", false)
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE jobs
+		SET status='running', safety_epoch=(SELECT epoch FROM fleet_safety WHERE singleton=true)
+		WHERE id=$1`, res.JobID); err != nil {
+		t.Fatalf("mark running: %v", err)
+	}
+	changed, err := store.MarkJobFailed(ctx, res.JobID)
+	if err != nil || !changed {
+		t.Fatalf("MarkJobFailed = (%v, %v), want (true, nil)", changed, err)
+	}
+	var status, resultCode string
+	var completedAt sql.NullTime
+	if err := db.QueryRow(`SELECT status, result_code, completed_at FROM jobs WHERE id=$1`, res.JobID).
+		Scan(&status, &resultCode, &completedAt); err != nil {
+		t.Fatalf("read failed job: %v", err)
+	}
+	if status != "failed" || resultCode != worker.TaskInfraError || !completedAt.Valid {
+		t.Errorf("job = (%q, %q, %v), want (failed, infra_error, completed)", status, resultCode, completedAt)
+	}
+	if changed, err = store.MarkJobFailed(ctx, res.JobID); err != nil || changed {
+		t.Errorf("second MarkJobFailed = (%v, %v), want (false, nil)", changed, err)
+	}
+	if changed, err = store.MarkJobFailed(ctx, uuid.New()); err != nil || changed {
+		t.Errorf("unknown MarkJobFailed = (%v, %v), want (false, nil)", changed, err)
+	}
+	// A stopped fleet never accepts a job-failure write from the observer.
+	res2, err := store.CreateTask(ctx, proj, orch.IssueRef{Number: 203, Title: "Stopped fleet"},
+		"feat/stopped-fleet", "codex", false)
+	if err != nil {
+		t.Fatalf("CreateTask stopped: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE jobs
+		SET status='running', safety_epoch=(SELECT epoch FROM fleet_safety WHERE singleton=true)
+		WHERE id=$1`, res2.JobID); err != nil {
+		t.Fatalf("mark stopped job running: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE fleet_safety SET stopped=true, status='stopping' WHERE singleton=true`); err != nil {
+		t.Fatalf("stop fleet: %v", err)
+	}
+	if changed, err = store.MarkJobFailed(ctx, res2.JobID); err != nil || changed {
+		t.Errorf("MarkJobFailed while stopped = (%v, %v), want (false, nil)", changed, err)
+	}
+	if _, err := db.Exec(`UPDATE fleet_safety SET stopped=false, status='running' WHERE singleton=true`); err != nil {
+		t.Fatalf("resume fleet: %v", err)
+	}
+}
+
 func assertTaskStatus(t *testing.T, db *sql.DB, taskID uuid.UUID, want string) {
 	t.Helper()
 	var got string

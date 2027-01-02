@@ -80,6 +80,11 @@ type Reconciler struct {
 	// verification passes the reconciler resolves project ?? global to decide
 	// whether to open the PR directly or chain to the B5 approval gate.
 	GlobalRequirePRApproval bool
+	// JobObserver optionally reads the Kubernetes Job condition for running
+	// jobs. A failed/completed Job whose worker never recorded a result is
+	// marked failed/infra_error so the normal reconcile and retry paths run
+	// immediately instead of waiting for the two-hour lease expiry.
+	JobObserver JobObserver
 }
 
 // enforceBudget halts every in_progress task that has reached its effective
@@ -133,6 +138,23 @@ func (rc *Reconciler) ReconcileOnce(ctx context.Context) (int, error) {
 	for _, row := range rows {
 		if err := checkSafety(ctx); err != nil {
 			return transitions, err
+		}
+		if rc.JobObserver != nil && row.Namespace != "" &&
+			(row.JobStatus == "leased" || row.JobStatus == "running") {
+			observed, err := rc.JobObserver.Observe(ctx, row.Namespace, row.JobID)
+			if err != nil {
+				rc.Log.Warn("observe worker job", "task_id", row.TaskID, "job_id", row.JobID, "err", err)
+			} else if observed != ObservedJobActive {
+				marked, err := rc.Store.MarkJobFailed(ctx, row.JobID)
+				if err != nil {
+					rc.Log.Error("mark observed worker job failed", "task_id", row.TaskID, "job_id", row.JobID, "err", err)
+				} else if marked {
+					rc.Log.Warn("observed terminal worker job without a recorded result",
+						"task_id", row.TaskID, "job_id", row.JobID, "observed", string(observed))
+					row.JobStatus = worker.JobFailed
+					row.ResultCode = worker.TaskInfraError
+				}
+			}
 		}
 		switch row.JobStatus {
 		case worker.JobSucceeded, worker.JobFailed:

@@ -59,6 +59,15 @@ The orchestrator's review gate then acts on the recorded result:
   task `blocked`, writes the reasons and reviewed SHA to `audit_events`, and
   sends an approval notification with the reviewer summary.
 
+The orchestrator also observes the Kubernetes Job condition for every
+reconciled row whose job is `leased` or `running`. If the Job is `Failed` or
+`Complete` but the worker never recorded a result, it marks the job row
+`failed`/`infra_error` in the same reconcile pass, guarded by the live fleet
+epoch and excluding unresolved dispatch intents. A dead worker therefore
+enters the normal retry or escalation path immediately instead of leaving the
+task `in_progress` until the two-hour lease expires. A missing Job is treated
+as active; lease expiry remains the fallback.
+
 `allow_unprotected_merge` is an explicit operator override for repositories
 where GitHub's classic branch-protection API is unavailable (for example a
 private repository on a free plan). It only relaxes the branch-protection
