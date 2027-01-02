@@ -82,7 +82,11 @@ type Server struct {
 	Ingestor        *Ingestor
 	FactoryPlanning http.Handler
 	FactoryIntake   http.Handler // nil leaves the operator-only route unavailable
-	WebhookSecret   string       // HMAC shared secret; empty disables validation (local only)
+	// ExternalReview accepts review feedback from an external supervisor so a
+	// rejected change gets a bounded correction round. Nil leaves the route
+	// unavailable.
+	ExternalReview http.Handler
+	WebhookSecret  string // HMAC shared secret; empty disables validation (local only)
 	// Interactor handles POST /slack/interactive (approval recovery). Nil leaves
 	// the route returning 501 — the orchestrator runs without an approval surface.
 	Interactor *Interactor
@@ -110,6 +114,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /tasks", s.handleManualTask)
 	if s.FactoryIntake != nil {
 		mux.Handle("POST /factory/intakes", s.FactoryIntake)
+	}
+	if s.ExternalReview != nil {
+		mux.Handle("POST /factory/tasks/{task}/review-feedback", s.ExternalReview)
 	}
 	if s.FactoryReview != nil {
 		mux.Handle("POST /factory/runs/{run}/review-evidence/{submission}", s.FactoryReview)

@@ -169,6 +169,21 @@ func run() error {
 			}
 		}()
 	}
+	// External review feedback: a supervisor that reviews pull requests outside
+	// the in-orchestrator review gate can post rejection findings here so the
+	// worker gets a bounded correction round instead of the change parking for a
+	// human. Requires its own token and the operator identity for the audit row.
+	if token := os.Getenv("FACTORY_REVIEW_FEEDBACK_TOKEN"); token != "" {
+		if os.Getenv("FACTORY_OPERATOR_ID") == "" {
+			return errors.New("FACTORY_OPERATOR_ID is required with FACTORY_REVIEW_FEEDBACK_TOKEN")
+		}
+		srv.ExternalReview = orchestrator.ExternalReviewHandler{
+			Store: store,
+			Token: token,
+			Actor: os.Getenv("FACTORY_OPERATOR_ID"),
+			Log:   log,
+		}
+	}
 	// Per-task cost cap (B5): the global default applied when a project sets no
 	// task_budget_usd override. Empty/0/unparseable → disabled (only per-project
 	// overrides cap). Enforced in the reconcile loop.
